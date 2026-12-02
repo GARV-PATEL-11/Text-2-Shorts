@@ -42,6 +42,43 @@
       "title": "ContinuityState",
       "type": "object"
     },
+    "SceneTransition": {
+      "additionalProperties": false,
+      "description": "How one picture gives way to the next: between scenes (the template's) or between clips (the plan's).",
+      "properties": {
+        "style": {
+          "default": "cut",
+          "enum": [
+            "cut",
+            "fade",
+            "crossfade"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "seconds": {
+          "default": 0.5,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        }
+      },
+      "title": "SceneTransition",
+      "type": "object"
+    },
     "SoundEffect": {
       "additionalProperties": false,
       "properties": {
@@ -99,6 +136,7 @@
       "type": "string"
     },
     "ssml": {
+      "default": "",
       "description": "the clip's audio plan: <speak> SSML over exactly the narration's words \u2014 <break> for waits, <prosody rate> for pace, <emphasis>, <s>/<p>, <sub>, <say-as>",
       "title": "Ssml",
       "type": "string"
@@ -112,6 +150,7 @@
       "type": "array"
     },
     "visual_intent": {
+      "default": "",
       "description": "what the viewer sees, 2\u20136 sentences, no code",
       "title": "Visual Intent",
       "type": "string"
@@ -122,7 +161,6 @@
         "type": "string"
       },
       "maxItems": 8,
-      "minItems": 1,
       "title": "Beats",
       "type": "array"
     },
@@ -157,6 +195,10 @@
       "title": "Sound Effects",
       "type": "array"
     },
+    "transition_out": {
+      "$ref": "#/$defs/SceneTransition",
+      "description": "into the next clip, applied at assembly; the last clip's is a cut (the scene boundary is the template's)"
+    },
     "manim_topics": {
       "description": "extra Manim reference files to load; usually empty, since the three reference files (manim-construction-patterns, manim-vocabulary, manim-common-mistakes) are in every clip task",
       "items": {
@@ -171,9 +213,6 @@
     "index",
     "objective",
     "narration",
-    "ssml",
-    "visual_intent",
-    "beats",
     "entry",
     "exit",
     "est_seconds"

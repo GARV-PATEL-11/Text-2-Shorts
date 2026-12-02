@@ -139,10 +139,17 @@ def simulate(run, b: Behaviour, user=None):
                 count_attempt(run, f"review:{stage}", failed=b.reviewer_errors)  # what the PostToolUse hook does
             elif a.do == "write" and a.file in ("topics.md", "content.md"):
                 write_requirements(run)
-            elif who == "scene-planner":
+            elif who == "scene-planner" and len(a.target) == 6:  # one clip: a refactor changes only that clip
+                path = run / "scenes" / a.target[:3] / "plan.json"
+                plan = json.loads(path.read_text())
+                if not a.what.startswith("clip write"):
+                    plan["clips"][int(a.target[4:]) - 1]["visual_intent"] += f" v{step}"
+                write_json_file(path, plan)
+                resolve_named(run, a.what)
+            elif who == "scene-planner":  # the skeleton (make_plan's clips come planned: no clip write is needed)
                 plan = make_plan(json.loads((run / "script.json").read_text()), int(a.target[1:]))
                 path = run / "scenes" / a.target / "plan.json"
-                if path.exists() and not a.what.startswith("write"):
+                if path.exists() and not a.what.startswith("skeleton write"):
                     plan["composition"] += f" v{step}"  # a refactor changes it
                 write_json_file(path, plan)
                 resolve_named(run, a.what)

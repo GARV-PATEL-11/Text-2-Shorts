@@ -6,12 +6,15 @@ Prompt text lives in Markdown files; this module only loads, orders and fills th
     manim-vocabulary.md                          which names exist    (the Manim reference skill's topics/)
     manim-construction-patterns.md               how to write calls; PART 9 is this project's clip harness
     manim-common-mistakes.md                     what still goes wrong
-    references/visual-director-output-spec.md    the task + output format (printed by plan-task)
+    references/visual-director-output-spec.md    the scene skeleton task + output format
+    references/visual-director-clip-spec.md      one clip's task + its CLIP block format
 
-`text-2-shorts plan-task . --scene sNN` prints the filled prompt (the inputs, the output spec) for the scene-planner
-subagent, which writes the Scene Execution Plan into plan.json (`execution_plan`) with the fields derived from it. No
-file is written and no Claude call happens here. The output spec uses __SCENE_ID__ and __TARGET_DURATION__ tokens, filled with str.replace (never
-.format: the files contain literal braces).
+Planning runs in two steps. `text-2-shorts plan-task . --scene sNN` prints the skeleton task (the inputs, the scene
+spec): the scene-planner writes every section of the Scene Execution Plan with one header line per clip, the scene
+fields and each clip's words and boundaries. Then `plan-task . --scene sNN --clip sNNcNN`, once per clip in order,
+prints that clip's task: the skeleton, the previous clip's block and the clip spec. No file is written and no Claude
+call happens here. The specs use __SCENE_ID__, __TARGET_DURATION__, __CLIP_ID__ and __CLIP_INDEX__ tokens, filled with
+str.replace (never .format: the files contain literal braces).
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from app.workflow.artifacts import load_brief, load_outline, load_scene_plans, l
 REFERENCES_DIRECTORY = RUN_ENVIRONMENT / "skills" / "text-2-shorts-produce" / "references"
 SYSTEM_FILE = REFERENCES_DIRECTORY / "visual-director-system.md"
 OUTPUT_SPEC_FILE = REFERENCES_DIRECTORY / "visual-director-output-spec.md"
+CLIP_SPEC_FILE = REFERENCES_DIRECTORY / "visual-director-clip-spec.md"
 SYSTEM_FILES = (SYSTEM_FILE, *(TOPICS_DIRECTORY / f"{topic}.md" for topic in ALWAYS_LOADED_TOPICS))
 SECTIONS = (  # the Scene Execution Plan's sections, in order (visual-director-output-spec.md)
     "SCENE_OVERVIEW",
@@ -86,9 +90,58 @@ def build_user_prompt(inp: SceneDirectorInput) -> str:
     return read_first + _SEPARATOR + inputs + _SEPARATOR + task
 
 
-def task(run: Path, scene_id: str) -> str:
-    """The Visual Director's filled prompt for one scene (printed by `text-2-shorts plan-task`)."""
-    return build_user_prompt(scene_input(run, scene_id))
+def task(run: Path, scene_id: str, clip_id: str | None = None) -> str:
+    """The Visual Director's filled prompt (printed by `text-2-shorts plan-task`): the scene skeleton, or one clip."""
+    return clip_task(run, scene_id, clip_id) if clip_id else build_user_prompt(scene_input(run, scene_id))
+
+
+def clip_task(run: Path, scene_id: str, clip_id: str) -> str:
+    """One clip's prompt: the scene's skeleton sections (not the other clips' blocks), this clip's skeleton fields,
+    the previous clip's block and exit, the next clip's entry, and the clip spec. Small on purpose: a whole-scene
+    plan.json went over the 25k-token read limit (F34)."""
+    from app.workflow.templates import look_brief
+
+    plan = next((p for p in load_scene_plans(run) if p.scene_id == scene_id), None)
+    if plan is None:
+        raise SystemExit(f"{scene_id} has no valid skeleton yet: run `text-2-shorts plan-task . --scene {scene_id}`")
+    clip = next((c for c in plan.clips if c.clip_id == clip_id), None)
+    if clip is None:
+        raise SystemExit(f"{clip_id} is not a clip of {scene_id} ({', '.join(c.clip_id for c in plan.clips)})")
+    previous = plan.clips[clip.index - 2] if clip.index > 1 else None
+    following = plan.clips[clip.index] if clip.index < len(plan.clips) else None
+    sections = "\n\n".join(
+        f"<{tag}>\n{section(plan.execution_plan, tag)}\n</{tag}>"
+        for tag in SECTIONS
+        if tag != "CLIP_SEQUENCE" and section(plan.execution_plan, tag)
+    )
+    headers = "\n".join(
+        line for line in section(plan.execution_plan, "CLIP_SEQUENCE").splitlines() if _CLIP_HEADER.match(line)
+    )
+    this = clip.model_dump_json(
+        include={"clip_id", "index", "objective", "narration", "entry", "exit", "est_seconds"}, indent=1
+    )
+    before = (
+        f"{clip_block(plan.execution_plan, previous.index) or '(not planned)'}\nexit: {previous.exit.model_dump_json()}"
+        if previous
+        else "(none: this clip opens the scene)"
+    )
+    after = following.entry.model_dump_json() if following else "(none: the scene ends here)"
+    inputs = (
+        "## Inputs\n\n"
+        f"### SCENE_SKELETON ({scene_id}: {plan.title})\nObjective: {plan.objective}\nComposition: {plan.composition}\n"
+        f"Opens with: {plan.transition_in or '-'}\n\n{sections}\n\n<CLIP_SEQUENCE> headers:\n{headers}\n\n"
+        f"### THIS_CLIP\n{this}\n\n### PREVIOUS_CLIP\n{before}\n\n### NEXT_CLIP_ENTRY\n{after}\n\n"
+        f"### TEMPLATE_REFERENCE\n{look_brief(run).strip()}"
+    )
+    spec = (
+        CLIP_SPEC_FILE.read_text(encoding="utf-8")
+        .strip()
+        .replace("__SCENE_ID__", scene_id)
+        .replace("__CLIP_ID__", clip_id)
+        .replace("__CLIP_INDEX__", str(clip.index))
+    )
+    read_first = "READ FIRST, in this order: " + ", ".join(str(path) for path in SYSTEM_FILES)
+    return read_first + _SEPARATOR + inputs + _SEPARATOR + spec
 
 
 def section(plan_text: str, tag: str) -> str:

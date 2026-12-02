@@ -189,9 +189,11 @@ def register_subcommands(subparsers) -> None:
         handler=handle_hook_command
     )
     command_parser = add_subcommand(  # the Visual Director's filled prompt for one scene, for the scene-planner
-        "plan-task", lambda arguments: print(visual_director.task(Path(arguments.run), arguments.scene))
+        "plan-task",
+        lambda arguments: print(visual_director.task(Path(arguments.run), arguments.scene, arguments.clip)),
     )
     command_parser.add_argument("--scene", required=True, help="sNN")
+    command_parser.add_argument("--clip", help="sNNcNN: that clip's task (default: the scene skeleton's)")
     command_parser = add_subcommand("validate", handle_validate_command)
     command_parser.add_argument(
         "what",

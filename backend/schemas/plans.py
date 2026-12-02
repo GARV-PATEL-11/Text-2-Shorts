@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, model_validator
 from schemas.base import ClipId, SceneId, Strict
 
@@ -28,26 +30,39 @@ class SoundEffect(Strict):
     volume_db: float = Field(-6, ge=-40, le=6)
 
 
+class SceneTransition(Strict):
+    """How one picture gives way to the next: between scenes (the template's) or between clips (the plan's)."""
+
+    style: Literal["cut", "fade", "crossfade"] = "cut"
+    seconds: float = Field(0.5, ge=0, le=2)
+    color: str | None = None
+
+
 class ClipPlan(Strict):
     clip_id: ClipId
     index: int = Field(..., ge=1)
     objective: str = Field(..., description="one teaching purpose; if you need 'and', split the clip")
     narration: str = Field(..., description="exact spoken text for this clip (TTS input)")
     ssml: str = Field(
-        ...,
+        "",
         description="the clip's audio plan: <speak> SSML over exactly the narration's words — <break> for waits, "
         "<prosody rate> for pace, <emphasis>, <s>/<p>, <sub>, <say-as>",
     )
     on_screen_math: list[str] = Field(default_factory=list, description="LaTeX strings that must appear")
-    visual_intent: str = Field(..., description="what the viewer sees, 2–6 sentences, no code")
+    visual_intent: str = Field("", description="what the viewer sees, 2–6 sentences, no code")
     beats: list[str] = Field(
-        ..., min_length=1, max_length=8, description="ordered visual events synced to narration phrases"
+        default_factory=list, max_length=8, description="ordered visual events synced to narration phrases"
     )
     entry: ContinuityState
     exit: ContinuityState
     est_seconds: float = Field(..., gt=0, le=45)
     depends_on: list[ClipId] = Field(default_factory=list)
     sound_effects: list[SoundEffect] = Field(default_factory=list, description="mixed in at assembly")
+    transition_out: SceneTransition = Field(
+        default_factory=SceneTransition,
+        description="into the next clip, applied at assembly; the last clip's is a cut (the scene boundary is the "
+        "template's)",
+    )
     manim_topics: list[str] = Field(
         default_factory=list,
         description="extra Manim reference files to load; usually empty, since the three reference files "

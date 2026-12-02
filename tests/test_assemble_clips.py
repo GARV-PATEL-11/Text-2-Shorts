@@ -114,6 +114,22 @@ def test_scene_transitions_music_and_sound_effects_are_composed_at_assembly(tmp_
     assert abs(report["final_s"] - report["sum_clips_s"]) < 0.15  # a fade through the background keeps the length
 
 
+def test_clip_transitions_join_the_clips_of_a_scene_as_planned(tmp_path):
+    for name in ("v1", "v2", "v3", "v4"):
+        colour_video(tmp_path / f"{name}.mp4", 2)
+    tone(tmp_path / "a.mp3", 1.5)
+    boundaries = [{"style": "crossfade", "seconds": 0.3}, {"style": "fade", "seconds": 0.3, "color": "#0e2733"}, {}, {}]
+    clips = [
+        {"clip_id": f"s01c0{n}", "video": str(tmp_path / f"v{n}.mp4"), "audio": str(tmp_path / "a.mp3")}
+        | ({"transition_out": boundaries[n - 1]} if boundaries[n - 1] else {})
+        for n in (1, 2, 3, 4)
+    ]
+    manifest = {"scenes": [{"scene_id": "s01", "clips": clips}], "transition": {"style": "crossfade", "seconds": 0.5}}
+    report = assemble_clips.assemble(manifest, tmp_path / "final.mp4", tmp_path / "work", loudnorm=False)
+    assert abs(report["final_s"] - (report["sum_clips_s"] - 0.3)) < 0.15  # only the crossfade overlaps; one scene
+    assert "NoneHz" not in assemble_clips.stream_parameters(tmp_path / "final.mp4")  # the voice goes through
+
+
 def test_mismatched_streams_are_refused_before_concatenation(tmp_path):
     manifest = two_scene_manifest(tmp_path)
     colour_video(tmp_path / "v2.mp4", 2, size="640x360")

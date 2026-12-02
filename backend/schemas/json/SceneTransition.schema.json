@@ -1,5 +1,6 @@
 {
   "additionalProperties": false,
+  "description": "How one picture gives way to the next: between scenes (the template's) or between clips (the plan's).",
   "properties": {
     "style": {
       "default": "cut",

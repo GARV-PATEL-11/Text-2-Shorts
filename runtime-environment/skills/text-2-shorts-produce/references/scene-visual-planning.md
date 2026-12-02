@@ -1,11 +1,13 @@
 # Stage 3 — Scene-wise visual and audio planning (read after CP1)
 
 The **scene-planner** subagent (Opus) is the Visual Director: it plans the approved script one scene at a time
-(s01, s02, …) and refactors the plans after critique rounds and visual change requests. Per scene it writes ONE file,
-`scenes/sNN/plan.json` (schema `ScenePlan`):
+(s01, s02, …), and each scene in two steps: the **skeleton** (every scene section, one CLIP header per clip, each
+clip's words and boundaries), then **one clip per call**, in order, each critiqued before the next. Per scene it
+writes ONE file, `scenes/sNN/plan.json` (schema `ScenePlan`):
 - `execution_plan`: the Scene Execution Plan — atomic, time-ordered events, what is on screen and what is said at
   every moment (rules D0-D19: `visual-director-system.md`; format and checks K1-K13:
-  `visual-director-output-spec.md`, printed filled for the scene by `text-2-shorts plan-task . --scene sNN`); the code
+  `visual-director-output-spec.md` and, per clip, `visual-director-clip-spec.md`, printed filled by
+  `text-2-shorts plan-task . --scene sNN [--clip sNNcMM]`); the code
   generator implements exactly this;
 - every other field, derived from it: what the gate, the voice, the critics and the website read.
 A scene is a sequence of CLIPS: the units that are animated, voiced, checked and rebuilt on their own (4-20 s of
@@ -28,12 +30,14 @@ From the execution plan to plan.json
 | `clips[n].entry` / `exit` | OBJECT STATES start / end: registry names, LAYOUT_PLAN zones, and `descriptions` from OBJECT_REGISTRY LOOK |
 | `clips[n].est_seconds` | CLIP n's duration |
 | `clips[n].sound_effects` | the user's own files only (`assets/…`), `at` in seconds from the clip's start |
+| `clips[n].transition_out` | CLIP n's TRANSITION OUT as assembled: `cut`, or `fade`/`crossfade` ≤ 0.3 s (transitions.md); the last clip `cut` |
 
 Rules for plan.json (the gate checks the starred ones)
 1. *Narration: the clips split the scene's spoken text (bridge_in, then narration) into consecutive pieces, word for
    word — the gate compares them with the approved script. To change wording, change the script (CP1 again).
 2. *SSML: each clip's `ssml` holds exactly its narration words, with tags for waits and pace (audio-ssml.md).
-3. *execution_plan: every section of the output spec, in order, and one CLIP block per plan.json clip.
+3. *execution_plan: every section of the output spec, in order, and one CLIP block per plan.json clip (after the
+   skeleton a header line; the clip's own call writes its body).
 4. *Continuity: clip N+1's entry = clip N's exit. The first clip's entry and the last clip's exit are empty: each
    scene renders separately (D1). Describe every object carried into the next clip in `descriptions` (type, text
    or LaTeX, colour role, size token), so a clip run alone re-creates it.

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+Visual planning clip by clip; clip transitions from the plan.
+- **Plans in two steps**: the scene-planner first writes a scene's **skeleton** (every execution-plan section, one
+  `CLIP N |` header per clip, each clip's words, objective, entry and exit), then **one clip per call**, in order
+  (`plan-task . --scene sNN --clip sNNcMM`: the skeleton, the previous clip's block and the new
+  `visual-director-clip-spec.md`). Each clip goes through its own plan-critic loop (`plan_critique_cMM.json`) before
+  the next is planned; editing a clip re-critiques that clip only (and the next one if its exit changed).
+- **Clip transitions**: each clip's `transition_out` (cut by default; fade or crossfade, at most 0.3 s so it covers
+  only the silent lead-in and hold) is applied by the ffmpeg assembly between clips, previews included. The last
+  clip of a scene is a cut; the template's scene transition is unchanged. A transition change never rebuilds code.
+- Plans and approvals made before this keep their hashes; an approved, current CP2 is not re-planned.
+
 ## 0.36.0 — 2026-11-26
 Runs you can name, leave and come back to; approval once per stage. Everything stays on this machine.
 - **Drafts**: Start a Run saves itself from the first change (the runs folder's `.drafts/`), with "Saving… / All

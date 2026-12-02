@@ -34,7 +34,7 @@ from app.utilities import content_hash, run_or_explain
 from app.workflow.artifacts import load_audio_index, load_brief, load_gate_result, load_script, load_sync_report
 from app.workflow.fingerprints import scene_video_hash
 from app.workflow.preferences import clip_speech
-from app.workflow.templates import drawing, install_template, sound
+from app.workflow.templates import drawing, install_template, look, sound
 
 
 def voice_key(run: Path, spoken: str) -> str:
@@ -132,6 +132,7 @@ def scene_manifest(run: Path, plan: ScenePlan, render: SceneRender) -> ManifestS
     """One scene for backend/tools/assemble_clips.py: each clip's section video with its narration audio."""
     scene_directory = run / "scenes" / plan.scene_id
     sections = {section.name: section.path for section in render.sections}
+    background = look(run)["background"]  # a fade between clips goes through the template's background
     return ManifestScene(
         scene_id=plan.scene_id,
         clips=[
@@ -140,6 +141,7 @@ def scene_manifest(run: Path, plan: ScenePlan, render: SceneRender) -> ManifestS
                 video=str(scene_directory / sections[f"clip_{clip.index:02d}"]),
                 audio=str(scene_directory / "audio" / f"clip_{clip.index:02d}.mp3"),
                 lead_in=VOICE_LEAD_IN_SECONDS,
+                transition_out=clip.transition_out.model_copy(update={"color": background}),
                 sound_effects=[
                     effect.model_copy(update={"file": str(run / effect.file)}) for effect in clip.sound_effects
                 ],

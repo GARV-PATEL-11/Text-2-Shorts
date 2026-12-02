@@ -31,6 +31,9 @@ from app.workflow.preferences import load_preferences
 from app.workflow.production import preview_problems, stale_audio
 from app.workflow.templates import validate_template
 from app.workflow.validation import (
+    clip_planned,
+    clip_problems,
+    skeleton_problems,
     validate_brief,
     validate_content,
     validate_outline,
@@ -117,17 +120,20 @@ def planned_batch(run: Path) -> ActionBatch:
                     "what": "script refactor — fix the accuracy ERRORs in script_review.json: " + "; ".join(problems),
                 }
             ]
-        else:  # …and the scene-planner each plan, one scene per call
-            scenes = sorted({match[1] for problem in problems if (match := re.search(r"\b(s\d{2})", problem))})
+        else:  # …and the scene-planner each plan, one clip per call (a finding on a whole scene: its skeleton)
+            scenes = sorted(
+                {match[1] for problem in problems if (match := re.search(r"\b(s\d{2}(?:c\d{2})?)\b", problem))}
+            )
             fixes = [
                 {
                     "do": "subagent",
                     "agent": "scene-planner",
                     "target": scene_id,
-                    "what": "request mode — fix the accuracy ERRORs in plan_review.json for "
+                    "what": ("clip request mode" if len(scene_id) == 6 else "skeleton request mode")
+                    + " — fix the accuracy ERRORs in plan_review.json for "
                     + scene_id
                     + ": "
-                    + "; ".join(problem for problem in problems if scene_id in problem),
+                    + "; ".join(problem for problem in problems if re.search(rf"\b{scene_id}\b", problem)),
                 }
                 for scene_id in scenes
             ]
@@ -172,13 +178,13 @@ def planned_batch(run: Path) -> ActionBatch:
                 "read": read,
                 "what": f"fix the issues of the last {kind} critique round of {scene_id}",
             }
-            if kind == "plan":  # visual planning, refactoring included, is the scene-planner's (Opus)
+            if kind == "plan":  # visual planning, refactoring included, is the scene-planner's (Opus), one clip a call
                 refactor = {
                     "do": "subagent",
                     "agent": "scene-planner",
                     "target": scene_id,
                     "read": read,
-                    "what": f"refactor mode — fix the issues of the last plan critique round of {scene_id}",
+                    "what": f"clip refactor mode — fix the issues of the last plan critique round of {scene_id}",
                 }
             record = {
                 "do": "write",
@@ -352,29 +358,68 @@ def planned_batch(run: Path) -> ActionBatch:
             ],
         )
     script = load_script(run)
-    for scene in script.scenes if script else []:  # plans: one scene at a time, each through its critic loop
-        plan_file = f"scenes/{scene.scene_id}/plan.json"
+    planning_open = stage_approval_problem(run, "plan")  # an approved, current CP2 is planned and critiqued
+    for scene in script.scenes if script and planning_open else []:  # each scene's skeleton, then its clips in order
+        scene_id = scene.scene_id
+        plan_file = f"scenes/{scene_id}/plan.json"
         planning = references(  # the Visual Director's rules, then how its plan becomes plan.json and audio
             "visual-director-system.md", "scene-visual-planning.md", "audio-ssml.md", "transitions.md"
         )
-        if errors := validate_plan(run, scene.scene_id):
+        if errors := skeleton_problems(run, scene_id):
             return batch(
                 "4 plans",
                 [
                     {
                         "do": "subagent",
                         "agent": "scene-planner",
-                        "target": scene.scene_id,
+                        "target": scene_id,
                         "file": plan_file,
                         "read": planning,
-                        "what": ("refactor" if (run / plan_file).exists() else "write")
-                        + f" mode — run `text-2-shorts plan-task . --scene {scene.scene_id}` first — "
+                        "what": ("skeleton refactor" if (run / plan_file).exists() else "skeleton write")
+                        + f" mode — run `text-2-shorts plan-task . --scene {scene_id}` first — "
                         + "; ".join(errors[:3]),
                     }
                 ],
             )
-        if loop := critic_loop(scene.scene_id, "plan", plan_file, planning):
-            return batch("4 plans", loop)
+        plan = next(p for p in load_scene_plans(run) if p.scene_id == scene_id)
+        for clip in plan.clips:  # in order: each clip starts from the one before it, so it waits for its critique
+            if errors := clip_problems(run, plan, clip):
+                return batch(
+                    "4 plans",
+                    [
+                        {
+                            "do": "subagent",
+                            "agent": "scene-planner",
+                            "target": clip.clip_id,
+                            "file": plan_file,
+                            "read": planning,
+                            "what": (
+                                f"clip write mode — run `text-2-shorts plan-task . --scene {scene_id} --clip "
+                                f"{clip.clip_id}` first — "
+                                if not clip_planned(plan, clip)
+                                else "clip refactor mode — "
+                            )
+                            + "; ".join(errors[:3]),
+                        }
+                    ],
+                )
+            if loop := critic_loop(clip.clip_id, "plan", plan_file, planning):
+                return batch("4 plans", loop)
+        if errors := validate_plan(run, scene_id):  # what only the whole scene shows (the script's on-screen text)
+            return batch(
+                "4 plans",
+                [
+                    {
+                        "do": "subagent",
+                        "agent": "scene-planner",
+                        "target": scene_id,
+                        "file": plan_file,
+                        "read": planning,
+                        "what": "skeleton refactor mode — give the missing on-screen text to the clip that should "
+                        "show it — " + "; ".join(errors[:3]),
+                    }
+                ],
+            )
     # fixed until the user decides: MAX_ATTEMPTS reviews in a row with an ERROR, or an approval that accepts it
     if (
         (problems := review_problems(run, "plan"))

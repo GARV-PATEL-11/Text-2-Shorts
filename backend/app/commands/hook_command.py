@@ -15,7 +15,13 @@ from schemas.session import HookEvent, HookOutput, SessionStartContext
 
 from app.utilities import now_text
 from app.workflow import mistakes
-from app.workflow.critiques import review_problems, validate_changes, validate_critique, write_changes_text
+from app.workflow.critiques import (
+    critique_target,
+    review_problems,
+    validate_changes,
+    validate_critique,
+    write_changes_text,
+)
 from app.workflow.driver import format_actions, next_actions
 from app.workflow.ledger import append_jsonl, count_attempt, update_state
 from app.workflow.preferences import validate_preferences
@@ -118,8 +124,8 @@ def react(hook_event: HookEvent) -> None:
             errors = validate_plan(run, written_path.parent.name)
         elif written_path.name == "script_critique.json":
             errors = validate_critique(run, "script", "script")
-        elif written_path.name in ("plan_critique.json", "video_critique.json") and in_scene:
-            errors = validate_critique(run, written_path.parent.name, written_path.name.split("_")[0])
+        elif written_path.name.startswith(("plan_critique", "video_critique")) and in_scene:
+            errors = validate_critique(run, *critique_target(written_path))
         elif written_path.name == "changes.json" and in_scene:
             if not (errors := validate_changes(run, written_path.parent.name)):
                 write_changes_text(run)

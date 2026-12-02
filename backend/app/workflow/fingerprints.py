@@ -37,10 +37,16 @@ def plans_fingerprint(run: Path) -> str:
     """CP2 approves the visual plans; SSML is excluded because the audio is re-timed to the built video later."""
     return content_hash(
         [
-            plan.model_dump(exclude={"clips": {index: {"ssml"} for index in range(len(plan.clips))}})
+            plan.model_dump(exclude={"clips": {index: uncounted(clip) for index, clip in enumerate(plan.clips)}})
             for plan in load_scene_plans(run)
         ]
     )
+
+
+def uncounted(clip) -> set[str]:
+    """SSML, and a clip transition that is a plain cut: plans written before clips had transitions keep their
+    approvals."""
+    return {"ssml"} | ({"transition_out"} if clip.transition_out.style == "cut" else set())
 
 
 STAGE_FINGERPRINTS = {
@@ -73,10 +79,10 @@ def clip_key(run: Path, plan: ScenePlan, clip) -> str:
     """Everything a clip's code depends on. One file per scene (scene_code.py), so every clip of a scene shares the
     scene's key: the whole plan (execution plan included), its colour roles, the scene's change requests (not declined
     ones, nor audio-timing ones, which re-time the audio), the template and the scene-builder's instructions. Not the
-    SSML or audio, which are re-timed to the built video."""
+    SSML or audio, which are re-timed to the built video, nor the clip transitions, which are applied at assembly."""
     del clip  # kept in the signature: callers ask per clip, the answer is the scene's
     return content_hash(
-        plan.model_dump(exclude={"clips": {"__all__": {"ssml", "sound_effects"}}}),
+        plan.model_dump(exclude={"clips": {"__all__": {"ssml", "sound_effects", "transition_out"}}}),
         [
             (r.id, r.kind, r.text)
             for r in requests_for(run, plan.scene_id, *(scene_clip.clip_id for scene_clip in plan.clips))
@@ -93,8 +99,8 @@ def file_hash(path: Path) -> str | None:
 
 
 def scene_fingerprint(run: Path, plan: ScenePlan) -> str:
-    """A scene's video and audio as they are now: its clip keys, each clip's audio and sound effects (their files'
-    content too), what the renderer draws behind every clip (backdrop, grid, border, subtitles) and the accepted code."""
+    """A scene's video and audio as they are now: its clip keys, each clip's audio, sound effects (their files'
+    content too) and transition into the next clip, what the renderer draws behind every clip (backdrop, grid, border, subtitles) and the accepted code."""
     audio_index_path = run / "scenes" / plan.scene_id / "audio" / "index.json"
     audio_index = read_json(audio_index_path) or {}
     return content_hash(
@@ -103,6 +109,11 @@ def scene_fingerprint(run: Path, plan: ScenePlan) -> str:
         [[(effect.model_dump(), file_hash(run / effect.file)) for effect in clip.sound_effects] for clip in plan.clips],
         drawing(run),
         file_hash(run / "scenes" / plan.scene_id / "scene_code.py"),  # a code fix is a new video to critique (F70)
+        *(  # the preview shows the clip transitions; all cuts (and older runs): the same hash as before
+            [[clip.transition_out.model_dump() for clip in plan.clips]]
+            if any(clip.transition_out.style != "cut" for clip in plan.clips)
+            else []
+        ),
     )
 
 

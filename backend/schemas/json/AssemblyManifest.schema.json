@@ -57,6 +57,10 @@
           },
           "title": "Sound Effects",
           "type": "array"
+        },
+        "transition_out": {
+          "$ref": "#/$defs/SceneTransition",
+          "description": "into the next clip"
         }
       },
       "required": [
@@ -95,6 +99,7 @@
     },
     "SceneTransition": {
       "additionalProperties": false,
+      "description": "How one picture gives way to the next: between scenes (the template's) or between clips (the plan's).",
       "properties": {
         "style": {
           "default": "cut",

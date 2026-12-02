@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -268,9 +269,14 @@ def write_review(run, stage, findings=()):
 
 
 def write_critique(run, scene_id, kind, *verdicts):
-    """scenes/sNN/<kind>_critique.json (script_critique.json for the script) with one round per verdict; the last
-    round reviewed the current version."""
-
+    """scenes/sNN/<kind>_critique.json (script_critique.json for the script; plan_critique_cNN.json for a clip) with
+    one round per verdict; the last round reviewed the current version. A scene's plan: the same rounds for each
+    of its clips."""
+    if kind == "plan" and not critiques.is_clip(scene_id):
+        plan = json.loads((run / "scenes" / scene_id / "plan.json").read_text())
+        for clip in plan["clips"]:
+            write_critique(run, clip["clip_id"], kind, *verdicts)
+        return
     current = critiques.critique_subject_hash(run, scene_id, kind)
     rounds = [
         {
@@ -282,8 +288,7 @@ def write_critique(run, scene_id, kind, *verdicts):
         }
         for number, verdict in enumerate(verdicts, 1)
     ]
-    path = run / "script_critique.json" if kind == "script" else run / "scenes" / scene_id / f"{kind}_critique.json"
-    write_json_file(path, {"rounds": rounds})
+    write_json_file(run / critiques.critique_file(scene_id, kind), {"rounds": rounds})
 
 
 def environment_report():

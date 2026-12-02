@@ -6,6 +6,10 @@
 - Between clips use only simple moves: keep, move or scale to make room, Transform/ReplacementTransform into the
   next form, FadeOut (0.4–0.6 s) what the narration has left behind. No wipes, flourishes or camera tricks.
 - The narration just continues; no "now let's move on".
+- `transition_out` (each clip's plan.json field, applied by ffmpeg at assembly) is `cut` by default and whenever
+  the next clip continues the same objects. Use `fade` (through the background) or `crossfade` only where the
+  layout or idea changes, at most 0.3 s: it then covers only the silent lead-in and hold, never the voice. The
+  last clip of a scene is a cut; the template's scene transition takes over there.
 
 ## Scene → scene: meaningful, explained
 - Spoken — `bridge_in` of the next scene in `script.json`, 1–3 sentences: (1) what was just covered, in one plain

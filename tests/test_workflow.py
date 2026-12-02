@@ -182,10 +182,10 @@ def test_re_timed_ssml_keeps_the_plan_critique_current_but_a_visual_edit_does_no
     plan = json.loads(path.read_text())
     plan["clips"][0]["ssml"] = plan["clips"][0]["ssml"].replace("</speak>", ' <break time="400ms"/></speak>')
     write_json_file(path, plan)  # what the audio-refactorer does
-    assert critiques.critique_state(tmp_path, "s01", "plan") == "done"
+    assert critiques.critique_state(tmp_path, "s01c01", "plan") == "done"
     plan["composition"] = "changed"
     write_json_file(path, plan)
-    assert critiques.critique_state(tmp_path, "s01", "plan") == "stale"
+    assert critiques.critique_state(tmp_path, "s01c01", "plan") == "stale"
 
 
 def test_a_scene_dropped_from_the_script_is_not_built_or_delivered(tmp_path):  # H1
@@ -356,7 +356,7 @@ def test_the_critic_loop_stops_after_three_rounds_and_hands_open_issues_to_the_u
     plans_ready_for_cp2(tmp_path)
     write_critique(tmp_path, "s01", "plan", "pass")
     write_critique(tmp_path, "s02", "plan", "revise", "revise", "revise", "revise")
-    assert any("3 rounds" in error for error in critiques.validate_critique(tmp_path, "s02", "plan"))
+    assert any("3 rounds" in error for error in critiques.validate_critique(tmp_path, "s02c01", "plan"))
     write_critique(tmp_path, "s02", "plan", "revise", "revise", "revise")
     with pytest.raises(SystemExit, match="open issues"):
         approve(tmp_path, "plan")  # three rounds used: the user decides
@@ -1353,14 +1353,68 @@ def test_scene_plans_are_written_and_refactored_by_the_scene_planner(tmp_path):
     approved_script_run(tmp_path, 30, 30)
     action = driver.next_actions(tmp_path).actions[0]
     assert (action.do, action.agent, action.target) == ("subagent", "scene-planner", "s01")
+    assert action.what.startswith("skeleton write mode")
     plans_ready_for_cp2(tmp_path)
-    write_critique(tmp_path, "s01", "plan", "revise")
+    critic = driver.next_actions(tmp_path).actions[0]
+    assert (critic.agent, critic.target) == ("plan-critic", "s01c01") and "plan_critique_c01.json" in critic.what
+    write_critique(tmp_path, "s01c01", "plan", "revise")
     refactor = driver.next_actions(tmp_path).actions[0]
-    assert (refactor.agent, refactor.target) == ("scene-planner", "s01")
-    write_critique(tmp_path, "s01", "plan", "pass")
+    assert (refactor.agent, refactor.target) == ("scene-planner", "s01c01") and "clip refactor" in refactor.what
+    write_critique(tmp_path, "s01c01", "plan", "pass")
+    assert driver.next_actions(tmp_path).actions[0].target == "s02c01"  # the next scene's clips, after s01's
+    write_critique(tmp_path, "s02", "plan", "pass")
     feedback(tmp_path, "s02", "visual", "bigger diagram")
     route = driver.next_actions(tmp_path).actions[0]
     assert (route.agent, route.target) == ("scene-planner", "s02") and "r001" in route.what
+
+
+def test_a_scene_is_planned_as_a_skeleton_then_clip_by_clip_each_through_its_critic(tmp_path):
+    import re
+
+    from app.workflow import visual_director
+
+    script = approved_script_run(tmp_path, 30, 30)
+    plan = make_plan(script, 1, clip_count=2, exits=[["eq"], []])
+    skeleton = json.loads(json.dumps(plan))
+    for clip in skeleton["clips"]:
+        clip.update(visual_intent="", beats=[], ssml="")
+    skeleton["execution_plan"] = re.sub(r"(CLIP \d+ [^\n]*)\n[^<]*?(?=\n\nCLIP|\n</CLIP)", r"\1", plan["execution_plan"])
+    path = tmp_path / "scenes" / "s01" / "plan.json"
+    write_json_file(path, skeleton)
+    assert validation.skeleton_problems(tmp_path, "s01") == []
+    first = driver.next_actions(tmp_path).actions[0]
+    assert (first.agent, first.target) == ("scene-planner", "s01c01") and "--clip s01c01" in first.what
+    task = visual_director.task(tmp_path, "s01", "s01c01")
+    assert "plan clip s01c01" in task and "(none: this clip opens the scene)" in task and "<OBJECT_REGISTRY>" in task
+    assert "CLIP 2" not in task.split("### THIS_CLIP")[1].split("\n---\n")[0]  # one clip's task, not the whole scene's
+    skeleton["clips"][0] = plan["clips"][0]
+    skeleton["execution_plan"] = skeleton["execution_plan"].replace(
+        visual_director.clip_block(skeleton["execution_plan"], 1), visual_director.clip_block(plan["execution_plan"], 1)
+    )
+    write_json_file(path, skeleton)
+    assert driver.next_actions(tmp_path).actions[0].target == "s01c01"  # clip 1's critic before clip 2 is planned
+    write_critique(tmp_path, "s01c01", "plan", "pass")
+    second = driver.next_actions(tmp_path).actions[0]
+    assert (second.agent, second.target) == ("scene-planner", "s01c02") and second.what.startswith("clip write")
+    assert "CLIP 1" in visual_director.task(tmp_path, "s01", "s01c02")  # it starts from the clip before it
+    skeleton["clips"][1]["visual_intent"] = "changed"  # editing clip 2 leaves clip 1's critique current
+    write_json_file(path, skeleton)
+    assert critiques.critique_state(tmp_path, "s01c01", "plan") == "done"
+
+
+def test_a_clip_transition_stays_inside_the_silent_lead_in_and_the_scene_ends_on_a_cut(tmp_path):
+    script = approved_script_run(tmp_path, 30, 30)
+    plan = make_plan(script, 1, clip_count=2, exits=[["eq"], []])
+    plan["clips"][0]["transition_out"] = {"style": "crossfade", "seconds": 0.3}
+    write_json_file(tmp_path / "scenes" / "s01" / "plan.json", plan)
+    assert validation.validate_plan(tmp_path, "s01") == []
+    plan["clips"][0]["transition_out"]["seconds"] = 0.5
+    plan["clips"][1]["transition_out"] = {"style": "fade"}
+    write_json_file(tmp_path / "scenes" / "s01" / "plan.json", plan)
+    assert any("s01c02 transition_out must be a cut" in e for e in validation.validate_plan(tmp_path, "s01"))
+    plan["clips"][1]["transition_out"] = {"style": "cut"}
+    write_json_file(tmp_path / "scenes" / "s01" / "plan.json", plan)
+    assert any("s01c01 transition_out lasts 0.5s" in e for e in validation.validate_plan(tmp_path, "s01"))
 
 
 def test_a_request_about_all_scenes_blocks_the_scenes_checkpoint_and_is_asked_about(tmp_path):

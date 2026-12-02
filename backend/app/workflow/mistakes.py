@@ -18,6 +18,7 @@ from schemas.reviews import ChangeLog, Critique, MistakeEvent, MistakeIssue, Mis
 
 from app.config import MAX_ATTEMPTS, MAX_CRITIQUE_ROUNDS
 from app.utilities import now_text, read_jsonl
+from app.workflow.critiques import critique_target
 from app.workflow.ledger import append_jsonl
 
 LOG = "mistakes.jsonl"
@@ -47,7 +48,7 @@ def record(run: Path, loop: str, agent: str, target: str, issues: list[MistakeIs
 
 def record_invalid(run: Path, file: Path, errors: list[str]) -> None:
     """A file an agent (or the session) wrote that failed its validation."""
-    agent = WRITER_OF.get(file.name, "session")
+    agent = WRITER_OF.get(re.sub(r"_c\d{2}(?=\.json$)", "", file.name), "session")  # plan_critique_c02.json
     issues = [MistakeIssue(code=validation_code(error), severity="ERROR", target=file.name, problem=error)
               for error in errors]  # fmt: skip
     record(run, "validation", agent, str(file.relative_to(run)) if file.is_relative_to(run) else file.name, issues)
@@ -78,7 +79,7 @@ def run_events(run: Path) -> list[MistakeEvent]:
         except ValidationError:
             continue
     critique_files = [(run / "script_critique.json", "script", "script")] + [
-        (path, path.parent.name, path.name.split("_")[0]) for path in sorted(run.glob("scenes/s*/*_critique.json"))
+        (path, *critique_target(path)) for path in sorted(run.glob("scenes/s*/*_critique*.json"))
     ]
     for path, target, kind in critique_files:
         try:

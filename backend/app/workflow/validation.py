@@ -8,13 +8,13 @@ from pathlib import Path
 from pydantic import ValidationError
 from schemas.outline_models.approaches import stage_order
 from schemas.outline_models.base_outline import VideoOutline
-from schemas.plans import ScenePlan
+from schemas.plans import ClipPlan, ScenePlan
 from schemas.requirements import Brief
 from schemas.reviews import ReviewReport
 from schemas.script import Script
 
 from app import narration
-from app.config import WORD_BUDGET_TOLERANCE
+from app.config import VOICE_LEAD_IN_SECONDS, WORD_BUDGET_TOLERANCE
 from app.utilities import format_validation_errors
 from app.workflow import visual_director
 from app.workflow.artifacts import load_brief, load_outline, load_scene_plans, load_script, read_topics, spoken_text
@@ -182,23 +182,37 @@ def validate_script(run: Path) -> list[str]:
     return errors
 
 
-def validate_plan(run: Path, scene_id: str) -> list[str]:
-    """Stage 3: scenes/sNN/plan.json — only after CP1; the clips speak exactly the approved script's text for the scene;
-    scenes after the first describe their opening transition; empty scene boundaries; one colour per symbol; and the
-    Visual Director's execution_plan inside it (every section, one CLIP block per clip)."""
+def load_plan_or_problems(run: Path, scene_id: str) -> tuple[ScenePlan | None, list[str]]:
+    """scenes/sNN/plan.json as a ScenePlan, or why it is not one yet (no CP1, missing, malformed)."""
     if problem := stage_approval_problem(run, "script"):
-        return [problem]
+        return None, [problem]
     try:
-        plan = ScenePlan.model_validate_json((run / "scenes" / scene_id / "plan.json").read_text())
+        return ScenePlan.model_validate_json((run / "scenes" / scene_id / "plan.json").read_text()), []
     except FileNotFoundError:
-        return [f"scenes/{scene_id}/plan.json does not exist"]
+        return None, [f"scenes/{scene_id}/plan.json does not exist"]
     except ValidationError as validation_error:
-        return format_validation_errors(validation_error)
+        return None, format_validation_errors(validation_error)
+
+
+def clip_planned(plan: ScenePlan, clip: ClipPlan) -> bool:
+    """The skeleton gives a clip its words, objective and boundaries; its own planning call adds what is seen (visual
+    intent, beats), how it is said (SSML) and its CLIP block's body under the header line."""
+    block = visual_director.clip_block(plan.execution_plan, clip.index)
+    return bool(clip.visual_intent.strip() and clip.beats and clip.ssml.strip() and len(block.splitlines()) > 1)
+
+
+def skeleton_problems(run: Path, scene_id: str) -> list[str]:
+    """The scene pass of planning: the clips speak exactly the approved script's text for the scene; scenes after the
+    first describe their opening transition; empty scene boundaries; one colour per symbol; the execution_plan's
+    scene sections with one CLIP header per clip; the last clip hands over to the template's scene transition."""
+    plan, problems = load_plan_or_problems(run, scene_id)
+    if plan is None:
+        return problems
     errors = [] if plan.scene_id == scene_id else [f"scene_id is {plan.scene_id}, expected {scene_id}"]
     if not plan.execution_plan.strip():
         errors.append(
             f"{scene_id} execution_plan is empty: run `text-2-shorts plan-task . --scene {scene_id}` and write the "
-            "Scene Execution Plan into plan.json first, then derive the other fields from it"
+            "scene's sections of the Scene Execution Plan into plan.json first, then derive the scene fields from it"
         )
     else:
         errors += [
@@ -215,37 +229,15 @@ def validate_plan(run: Path, scene_id: str) -> list[str]:
                 f"{scene_id}: the clips' narration must be the script's spoken text for this scene (bridge_in, then "
                 "narration), word for word and in order; to change what is said, edit script.json and get CP1 again"
             )
-        shown = " ".join(" ".join([clip.visual_intent, *clip.beats, *clip.on_screen_math]) for clip in plan.clips)
-        errors += [
-            f"{scene_id}: the script's on-screen text {text!r} appears in no clip (visual_intent, beats or "
-            "on_screen_math)"
-            for text in script_scene.on_screen_text
-            if text not in shown
-        ]
-        errors += [
-            f"{clip.clip_id}: sound effect {effect.file} not found (the user's own file, relative to the run)"
-            for clip in plan.clips
-            for effect in clip.sound_effects
-            if not (run / effect.file).is_file()
-        ]
-        for clip in plan.clips:
-            if undescribed := [n for n in clip.entry.persistent_objects if n not in clip.entry.descriptions]:
-                errors.append(
-                    f"{clip.clip_id} entry: add {undescribed} to entry.descriptions (type, text or LaTeX, colour) — "
-                    "a clip re-creates what it takes over when it runs alone"
-                )
-            if problems := narration.ssml_problems(clip.ssml):
-                errors += [f"{clip.clip_id} ssml: {problem}" for problem in problems]
-            elif [w for w in narration.ssml_words(clip.ssml) if w != narration.PAUSE] != [
-                w for w in clip.narration.split() if w != narration.PAUSE
-            ]:
-                errors.append(
-                    f"{clip.clip_id} ssml must speak exactly the clip's narration (add tags, never change words)"
-                )
         if scene_id != "s01" and not plan.transition_in.strip():
             errors.append(
                 f"{scene_id} transition_in is empty: describe how it opens from the previous scene's final image"
             )
+    if plan.clips[-1].transition_out.style != "cut":
+        errors.append(
+            f"{plan.clips[-1].clip_id} transition_out must be a cut: the last clip hands over to the template's "
+            "scene transition"
+        )
     errors += scene_end_problems(plan)
     for earlier in (candidate for candidate in load_scene_plans(run) if candidate.scene_id < scene_id):
         errors += [
@@ -254,6 +246,60 @@ def validate_plan(run: Path, scene_id: str) -> list[str]:
             if earlier.color_roles.get(symbol, color) != color
         ]
     return errors
+
+
+def clip_problems(run: Path, plan: ScenePlan, clip: ClipPlan) -> list[str]:
+    """One clip's own planning: planned at all, entry objects described, sound effects present, SSML over exactly
+    its words, and a transition into the next clip that stays inside the silent lead-in and hold."""
+    if not clip_planned(plan, clip):
+        return [
+            (
+                f"{clip.clip_id} not planned yet: run `text-2-shorts plan-task . --scene {plan.scene_id} --clip "
+                f"{clip.clip_id}` and fill its CLIP block, visual_intent, beats and ssml"
+            )
+        ]
+    errors = []
+    if undescribed := [n for n in clip.entry.persistent_objects if n not in clip.entry.descriptions]:
+        errors.append(
+            f"{clip.clip_id} entry: add {undescribed} to entry.descriptions (type, text or LaTeX, colour) — "
+            "a clip re-creates what it takes over when it runs alone"
+        )
+    errors += [
+        f"{clip.clip_id}: sound effect {effect.file} not found (the user's own file, relative to the run)"
+        for effect in clip.sound_effects
+        if not (run / effect.file).is_file()
+    ]
+    if problems := narration.ssml_problems(clip.ssml):
+        errors += [f"{clip.clip_id} ssml: {problem}" for problem in problems]
+    elif [w for w in narration.ssml_words(clip.ssml) if w != narration.PAUSE] != [
+        w for w in clip.narration.split() if w != narration.PAUSE
+    ]:
+        errors.append(f"{clip.clip_id} ssml must speak exactly the clip's narration (add tags, never change words)")
+    if clip.transition_out.style != "cut" and clip.transition_out.seconds > VOICE_LEAD_IN_SECONDS:
+        errors.append(
+            f"{clip.clip_id} transition_out lasts {clip.transition_out.seconds}s: at most {VOICE_LEAD_IN_SECONDS}s, "
+            "so it covers only the silent lead-in and hold, never the voice"
+        )
+    return errors
+
+
+def validate_plan(run: Path, scene_id: str) -> list[str]:
+    """Stage 4: scenes/sNN/plan.json — the scene skeleton, every clip planned, and the script's on-screen text shown
+    by some clip (checked once every clip is planned)."""
+    if errors := skeleton_problems(run, scene_id):
+        return errors
+    plan, _ = load_plan_or_problems(run, scene_id)
+    errors = [error for clip in plan.clips for error in clip_problems(run, plan, clip)]
+    if errors:
+        return errors
+    script = load_script(run)
+    script_scene = next(scene for scene in script.scenes if scene.scene_id == scene_id)
+    shown = " ".join(" ".join([clip.visual_intent, *clip.beats, *clip.on_screen_math]) for clip in plan.clips)
+    return [
+        f"{scene_id}: the script's on-screen text {text!r} appears in no clip (visual_intent, beats or on_screen_math)"
+        for text in script_scene.on_screen_text
+        if text not in shown
+    ]
 
 
 def validate_review(run: Path, stage: str) -> list[str]:

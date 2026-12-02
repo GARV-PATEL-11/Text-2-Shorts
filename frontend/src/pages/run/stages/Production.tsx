@@ -14,7 +14,7 @@ import { useRun } from "../context";
 import { CritiqueRounds, type Finding, Findings, NotYet, type Round } from "../review";
 import { type StageProps, StageTabs, waiting } from "./StageTabs";
 
-interface ClipPlan { clip_id: string; objective: string; visual_intent: string; beats: string[]; est_seconds: number }
+interface ClipPlan { clip_id: string; objective: string; visual_intent: string; beats: string[]; est_seconds: number; transition_out?: { style: string; seconds: number } }
 interface ScenePlan { scene_id: string; title: string; composition: string; transition_in: string; clips: ClipPlan[] }
 
 /** The Visual Director's Scene Execution Plan (plan.json's execution_plan): its tagged sections as headings. */
@@ -64,7 +64,7 @@ function PlanCard({ sceneId }: { sceneId: string }) {
       {plan.data.transition_in ? <p className="note">Opens With: {plan.data.transition_in}</p> : null}
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Scene Plan Table (Scrolls Sideways on Small Screens)">
         <table className="table table--compact">
-          <thead><tr><th scope="col">Clip</th><th scope="col">What It Shows</th><th scope="col">Beats</th><th scope="col">Seconds</th></tr></thead>
+          <thead><tr><th scope="col">Clip</th><th scope="col">What It Shows</th><th scope="col">Beats</th><th scope="col">Seconds</th><th scope="col">Into Next</th></tr></thead>
           <tbody>
             {plan.data.clips.map((clip) => (
               <tr key={clip.clip_id}>
@@ -72,6 +72,7 @@ function PlanCard({ sceneId }: { sceneId: string }) {
                 <td>{clip.objective}<span className="table__muted"> {clip.visual_intent}</span></td>
                 <td><ol className="points">{clip.beats.map((beat) => <li key={beat}>{beat}</li>)}</ol></td>
                 <td>{clip.est_seconds}</td>
+                <td>{clip.transition_out && clip.transition_out.style !== "cut" ? `${titleCase(clip.transition_out.style)} ${clip.transition_out.seconds}s` : "Cut"}</td>
               </tr>
             ))}
           </tbody>
@@ -81,11 +82,22 @@ function PlanCard({ sceneId }: { sceneId: string }) {
   );
 }
 
-function SceneCritique({ sceneId, kind }: { sceneId: string; kind: "plan" | "video" }) {
+/** A scene's video critique (scenes/sNN/video_critique.json), or one clip's plan critique (plan_critique_cNN.json). */
+function SceneCritique({ sceneId, kind, clipId }: { sceneId: string; kind: "plan" | "video"; clipId?: string }) {
   const { run } = useRun();
-  const critique = useRunFile<{ rounds: Round[] }>(run.summary.id, `scenes/${sceneId}/${kind}_critique.json`);
-  if (!critique.data) return <SystemMessage kind="pending" title={`No ${titleCase(kind)} Critique for ${sceneName(sceneId)} Yet`} compact said="critiquing" />;
-  return <CritiqueRounds title={`${sceneName(sceneId)} · ${titleCase(kind)} Critique`} rounds={critique.data.rounds} />;
+  const file = clipId ? `scenes/${sceneId}/${kind}_critique_${clipId.slice(3)}.json` : `scenes/${sceneId}/${kind}_critique.json`;
+  const critique = useRunFile<{ rounds: Round[] }>(run.summary.id, file);
+  const name = clipId ? `${sceneName(sceneId)} · Clip ${Number(clipId.slice(4))}` : sceneName(sceneId);
+  if (!critique.data) return <SystemMessage kind="pending" title={`No ${titleCase(kind)} Critique for ${name} Yet`} compact said="critiquing" />;
+  return <CritiqueRounds title={`${name} · ${titleCase(kind)} Critique`} rounds={critique.data.rounds} />;
+}
+
+/** Plans are critiqued clip by clip: one critique per clip of the scene's plan. */
+function PlanCritiques({ sceneId }: { sceneId: string }) {
+  const { run } = useRun();
+  const plan = useRunFile<ScenePlan>(run.summary.id, `scenes/${sceneId}/plan.json`);
+  if (!plan.data) return <SceneCritique sceneId={sceneId} kind="plan" clipId={`${sceneId}c01`} />;
+  return <>{plan.data.clips.map((clip) => <SceneCritique key={clip.clip_id} sceneId={sceneId} kind="plan" clipId={clip.clip_id} />)}</>;
 }
 
 export function Plans(props: StageProps) {
@@ -96,7 +108,7 @@ export function Plans(props: StageProps) {
     <StageTabs {...props} label="Scene Plans" tabs={[
       { id: "plans", label: "Plans", content: <div className="stack">{run.scenes.map((scene) => <PlanCard key={scene.scene_id} sceneId={scene.scene_id} />)}</div> },
       { id: "execution", label: "Execution Plans", content: <div className="stack">{run.scenes.map((scene) => <ExecutionPlan key={scene.scene_id} sceneId={scene.scene_id} />)}</div> },
-      { id: "critiques", label: "Critiques", content: <div className="stack">{run.scenes.map((scene) => <SceneCritique key={scene.scene_id} sceneId={scene.scene_id} kind="plan" />)}</div> },
+      { id: "critiques", label: "Critiques", content: <div className="stack">{run.scenes.map((scene) => <PlanCritiques key={scene.scene_id} sceneId={scene.scene_id} />)}</div> },
       { id: "accuracy", label: "Accuracy", content: review.data ? <Findings findings={review.data.findings} /> : <NotYet what="Accuracy Review" said="critiquing" /> },
       { id: "checkpoint", label: "Checkpoint", count: waiting(run.awaiting, "plan"), content: <CheckpointPanel target="plan" /> },
     ]} />

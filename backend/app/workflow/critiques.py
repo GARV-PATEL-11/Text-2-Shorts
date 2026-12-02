@@ -25,15 +25,50 @@ ASPECTS = {
 }
 
 
-def critique_file(scene_id: str, kind: str) -> str:
-    """script_critique.json for the script (one per run); scenes/sNN/<kind>_critique.json for a scene."""
-    return "script_critique.json" if kind == "script" else f"scenes/{scene_id}/{kind}_critique.json"
+def critique_file(target: str, kind: str) -> str:
+    """script_critique.json for the script (one per run); scenes/sNN/<kind>_critique.json for a scene (its video);
+    scenes/sNN/plan_critique_cNN.json for a clip (plans are planned and critiqued clip by clip)."""
+    if kind == "script":
+        return "script_critique.json"
+    if is_clip(target):
+        return f"scenes/{target[:3]}/{kind}_critique_{target[3:]}.json"
+    return f"scenes/{target}/{kind}_critique.json"
+
+
+def is_clip(target: str) -> bool:
+    return len(target) == 6 and target[3] == "c"  # sNNcNN; a scene is sNN
+
+
+def critique_target(path: Path) -> tuple[str, str]:
+    """(target, kind) of a scene's critique file: plan_critique_c02.json → (s01c02, plan), video_critique.json →
+    (s01, video)."""
+    kind, _, clip = path.stem.partition("_critique")
+    return path.parent.name + clip.lstrip("_"), kind
+
+
+def clip_subject(plan: dict, index: int) -> list | None:
+    """What a clip's plan critique reviews: the scene fields (not the other clips, not the execution plan), the
+    previous clip's exit it starts from, the clip without SSML (re-timed audio is not a new plan) and its CLIP block.
+    Editing one clip re-critiques that clip, and the next one only when its exit changed."""
+    from app.workflow.visual_director import clip_block
+
+    clips = plan.get("clips") if isinstance(plan, dict) else None
+    if not isinstance(clips, list) or not 1 <= index <= len(clips) or not isinstance(clips[index - 1], dict):
+        return None
+    scene = {k: v for k, v in plan.items() if k not in ("clips", "execution_plan")}
+    previous = clips[index - 2].get("exit") if index > 1 and isinstance(clips[index - 2], dict) else None
+    clip = {k: v for k, v in clips[index - 1].items() if k != "ssml"}
+    return [scene, previous, clip, clip_block(str(plan.get("execution_plan", "")), index)]
 
 
 def critique_subject_hash(run: Path, scene_id: str, kind: str) -> str | None:
-    """What a critique round must have reviewed: the script, the scene plan as it is now, or the scene's video."""
+    """What a critique round must have reviewed: the script, one clip's plan (a clip target), the scene plan as it is
+    now (a scene target: what a confirm-each-scene start binds to), or the scene's video."""
     if kind == "script":
         return script_fingerprint(run)
+    if kind == "plan" and is_clip(scene_id):
+        subject = clip_subject(read_json(run / "scenes" / scene_id[:3] / "plan.json"), int(scene_id[4:]))
+        return content_hash(subject) if subject is not None else None
     if kind == "plan":  # without SSML, like CP2's fingerprint: re-timed audio is not a new plan
         plan = read_json(run / "scenes" / scene_id / "plan.json")
         if plan is None:
@@ -84,8 +119,8 @@ def validate_critique(run: Path, scene_id: str, kind: str) -> list[str]:
         script = load_script(run)
         known = {"script"} | ({scene.scene_id for scene in script.scenes} if script else set())
     else:
-        plan = next((plan for plan in load_scene_plans(run) if plan.scene_id == scene_id), None)
-        known = {scene_id} | ({clip.clip_id for clip in plan.clips} if plan else set())
+        plan = next((plan for plan in load_scene_plans(run) if plan.scene_id == scene_id[:3]), None)
+        known = {scene_id[:3]} | ({clip.clip_id for clip in plan.clips} if plan else set())
     errors += [
         f"{name}: unknown target {issue.target}"
         for critique_round in critique.rounds
@@ -125,6 +160,11 @@ def critique_problems(run: Path, scene_id: str, kind: str) -> list[str]:
     user, who accepts them (approve --force) or asks for fixes. The script has its own rule (above)."""
     if kind == "script":
         return script_critique_problems(run)
+    if kind == "plan" and not is_clip(scene_id):  # a scene's plan is critiqued clip by clip
+        plan = next((plan for plan in load_scene_plans(run) if plan.scene_id == scene_id), None)
+        return [
+            problem for clip in (plan.clips if plan else []) for problem in critique_problems(run, clip.clip_id, kind)
+        ]
     if errors := validate_critique(run, scene_id, kind):
         return errors
     rounds = Critique.model_validate_json((run / critique_file(scene_id, kind)).read_text()).rounds

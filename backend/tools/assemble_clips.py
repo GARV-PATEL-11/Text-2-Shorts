@@ -5,8 +5,8 @@ For each clip: mux the clip's section video with the clip's narration audio. The
 padded (video: freeze last frame; audio: silence) so A/V drift can never accumulate across clips —
 drift is bounded per clip by the timing checker's tolerance, instead of per scene as today.
 A clip's sound effects (the user's own files) are mixed into its audio. Every part must have the same stream
-parameters before concatenation. Clips → scene by concat; scenes → video with the template's transition (cut, fade
-through the background colour, or crossfade); the user's background music is looped under the voice; then EBU R128
+parameters before concatenation. Clips → scene with each clip's planned transition into the next (cut by default);
+scenes → video with the template's transition (cut, fade through the background colour, or crossfade); the user's background music is looped under the voice; then EBU R128
 loudness normalisation once (one measured gain).
 
 Usage:
@@ -158,48 +158,43 @@ def loudness_gain_db(path: Path, target_lufs: float = -16.0, peak_ceiling_db: fl
     return min(target_lufs - float(stats["input_i"]), peak_ceiling_db - float(stats["input_tp"]))
 
 
-def join_scenes(scene_files: list[Path], output_path: Path, transition: dict) -> None:
-    """cut = plain concat; fade = each scene fades through the background colour (length kept); crossfade = the
-    scenes overlap by `seconds` (video xfade, audio acrossfade)."""
-    style, seconds, colour = transition.get("style", "cut"), transition.get("seconds", 0.5), transition.get("color")
-    if style == "cut" or len(scene_files) < 2 or seconds <= 0:
-        concatenate_videos(scene_files, output_path)
+def join(files: list[Path], output_path: Path, boundaries: list[dict]) -> None:
+    """Join videos with one transition per boundary (boundaries[i] sits between files[i] and files[i + 1]): cut =
+    back to back; fade = through `color` on both sides of the boundary (length kept); crossfade = the two overlap
+    by `seconds` (video xfade, audio acrossfade). Only cuts: the concat demuxer, no re-encode."""
+    boundaries = [
+        b if b.get("style", "cut") != "cut" and b.get("seconds", 0.5) > 0 else {"style": "cut"} for b in boundaries
+    ]
+    if all(b["style"] == "cut" for b in boundaries):
+        concatenate_videos(files, output_path)
         return
-    if style == "fade":
-        faded = []
-        for number, scene_file in enumerate(scene_files):
-            fades = []
-            if number > 0:
-                fades.append(f"fade=t=in:st=0:d={seconds}:color={colour or 'black'}")
-            if number < len(scene_files) - 1:
-                start = probe_duration_seconds(scene_file) - seconds
-                fades.append(f"fade=t=out:st={start:.3f}:d={seconds}:color={colour or 'black'}")
-            faded.append(scene_file.with_name(scene_file.stem + "_faded.mp4"))
-            run_ffmpeg(
-                "-i",
-                str(scene_file),
-                "-vf",
-                ",".join(fades),
-                "-c:v",
-                "libx264",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "copy",
-                str(faded[-1]),
+    durations = [probe_duration_seconds(path) for path in files]
+    graph = []
+    for number, duration in enumerate(durations):
+        fades = []
+        if number > 0 and (b := boundaries[number - 1])["style"] == "fade":
+            fades.append(f"fade=t=in:st=0:d={b.get('seconds', 0.5)}:color={b.get('color') or 'black'}")
+        if number < len(files) - 1 and (b := boundaries[number])["style"] == "fade":
+            seconds = b.get("seconds", 0.5)
+            fades.append(f"fade=t=out:st={duration - seconds:.3f}:d={seconds}:color={b.get('color') or 'black'}")
+        graph.append(f"[{number}:v]{','.join(fades) or 'null'},settb=AVTB,fps={_frame_rate(files[number])}[i{number}]")
+    video_label, audio_label, length = "i0", "0:a", durations[0]
+    for number, boundary in enumerate(boundaries, 1):
+        if boundary["style"] == "crossfade":
+            seconds = boundary.get("seconds", 0.5)
+            graph.append(
+                f"[{video_label}][i{number}]xfade=transition=fade:duration={seconds}:offset={length - seconds:.3f}"
+                f"[v{number}]"
             )
-        concatenate_videos(faded, output_path)
-        return
-    graph, video_label, audio_label, offset = [], "0:v", "0:a", 0.0
-    for number, scene_file in enumerate(scene_files[1:], 1):
-        offset += probe_duration_seconds(scene_files[number - 1]) - seconds
-        graph.append(
-            f"[{video_label}][{number}:v]xfade=transition=fade:duration={seconds}:offset={offset:.3f}[v{number}]"
-        )
-        graph.append(f"[{audio_label}][{number}:a]acrossfade=d={seconds}[a{number}]")
-        video_label, audio_label = f"v{number}", f"a{number}"
+            graph.append(f"[{audio_label}][{number}:a]acrossfade=d={seconds}[a{number}]")
+            length -= seconds
+        else:
+            graph.append(
+                f"[{video_label}][{audio_label}][i{number}][{number}:a]concat=n=2:v=1:a=1[v{number}][a{number}]"
+            )
+        video_label, audio_label, length = f"v{number}", f"a{number}", length + durations[number]
     run_ffmpeg(
-        *[argument for scene_file in scene_files for argument in ("-i", str(scene_file))],
+        *[argument for path in files for argument in ("-i", str(path))],
         "-filter_complex",
         ";".join(graph),
         "-map",
@@ -216,6 +211,19 @@ def join_scenes(scene_files: list[Path], output_path: Path, transition: dict) ->
         "48000",
         str(output_path),
     )
+
+
+def _frame_rate(path: Path) -> str:
+    return subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0",
+         str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()  # fmt: skip
+
+
+def join_scenes(scene_files: list[Path], output_path: Path, transition: dict) -> None:
+    """The template's transition between every two scenes."""
+    join(scene_files, output_path, [transition] * (len(scene_files) - 1))
 
 
 def add_music(video: Path, music: dict, output_path: Path) -> None:
@@ -247,7 +255,7 @@ def assemble(manifest: dict, output_path: Path, work_directory: Path, loudnorm: 
     manifest = AssemblyManifest.model_validate(manifest).model_dump()  # the contract, with every default filled in
     work_directory.mkdir(parents=True, exist_ok=True)
     report: dict = {"clips": {}, "sound_effects": 0}
-    scene_parts = []
+    scene_parts, transitions = [], {}
     for scene in manifest["scenes"]:
         parts = []
         for clip in scene["clips"]:
@@ -264,6 +272,7 @@ def assemble(manifest: dict, output_path: Path, work_directory: Path, loudnorm: 
             report["sound_effects"] += len(effects)
             parts.append(part)
         scene_parts.append((scene["scene_id"], parts))
+        transitions[scene["scene_id"]] = [clip["transition_out"] for clip in scene["clips"][:-1]]  # the plan's
     parameters = {part.stem: stream_parameters(part) for _, parts in scene_parts for part in parts}
     if len(set(parameters.values())) > 1:
         raise ValueError(
@@ -273,7 +282,7 @@ def assemble(manifest: dict, output_path: Path, work_directory: Path, loudnorm: 
     scene_files = []
     for scene_id, parts in scene_parts:
         scene_files.append(work_directory / f"{scene_id}.mp4")
-        concatenate_videos(parts, scene_files[-1])
+        join(parts, scene_files[-1], transitions[scene_id])
     raw_video = work_directory / "video_raw.mp4"
     transition = manifest.get("transition") or {"style": "cut"}
     join_scenes(scene_files, raw_video, transition)

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field, RootModel
 from schemas.base import ClipId, SceneId, Strict
-from schemas.plans import SoundEffect
+from schemas.plans import SceneTransition, SoundEffect
 
 
 class ClipAudio(Strict):
@@ -131,17 +131,12 @@ class ManifestClip(Strict):
     lead_in: float = 0.0
     tail: float = 0.0
     sound_effects: list[SoundEffect] = Field(default_factory=list, description="files as absolute paths")
+    transition_out: SceneTransition = Field(default_factory=SceneTransition, description="into the next clip")
 
 
 class ManifestScene(Strict):
     scene_id: SceneId
     clips: list[ManifestClip]
-
-
-class SceneTransition(Strict):
-    style: Literal["cut", "fade", "crossfade"] = "cut"
-    seconds: float = Field(0.5, ge=0, le=2)
-    color: str | None = None
 
 
 class BackgroundMusic(Strict):
