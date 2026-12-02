@@ -69,6 +69,10 @@ def nested_jail_possible() -> bool:
 
 def render_jail_prefix() -> list[str]:
     """The render jail, plus the chosen template's copy when it lives outside the repo (tests move it to /tmp)."""
+    return ["nice", "-n", "10", *_render_jail()]  # renders take every core: the website must still answer (F57)
+
+
+def _render_jail() -> list[str]:
     if os.environ.get("TEXT_2_SHORTS_SESSION_JAIL") and not nested_jail_possible():
         # ponytail: inside the session jail every command already runs in Claude Code's sandbox (failIfUnavailable,
         # no unsandboxed commands: read-only system, network only to the voice host), which forbids a nested user

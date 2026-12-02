@@ -597,7 +597,7 @@ def test_renders_inside_the_session_jail_run_without_a_nested_jail_when_none_can
     options = ["--bind", "/tmp", "/tmp", "--setenv", "TEXT_2_SHORTS_LOOK", "{}"]  # what the callers append
     assert subprocess.run(prefix + options + probe, capture_output=True, text=True).stdout.strip() == "{}"
     monkeypatch.delenv("TEXT_2_SHORTS_SESSION_JAIL")  # elsewhere (the host, tests) the render jail stays
-    assert sandbox.render_jail_prefix()[0] == "bwrap"
+    assert sandbox.render_jail_prefix()[:4] == ["nice", "-n", "10", "bwrap"]  # renders yield to the website (F57)
     turn = sandbox.build_jail_command(Path("/tmp/run"), ["claude", "-p"])
     assert turn[turn.index("TEXT_2_SHORTS_SESSION_JAIL") - 1 : turn.index("TEXT_2_SHORTS_SESSION_JAIL") + 2] == [
         "--setenv", "TEXT_2_SHORTS_SESSION_JAIL", "1"]  # fmt: skip
