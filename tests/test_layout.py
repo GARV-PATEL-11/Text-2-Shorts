@@ -231,3 +231,18 @@ def test_the_static_gate_flags_hand_made_layout():
     found = {(finding["code"], finding["line"]) for finding in layout_lint(code)}
     assert found == {("FRAME_POSITION", 2), ("LITERAL_POSITION", 3), ("LITERAL_SIZE", 4), ("LITERAL_COLOR", 4),
                      ("LITERAL_COLOR", 5)}  # fmt: skip
+
+
+def test_a_rebuild_is_told_what_the_last_checks_found(tmp_path):
+    import json
+
+    from app.workflow import scene_code
+
+    checks = tmp_path / "checks.last"
+    checks.mkdir()
+    (checks / "probe.json").write_text(json.dumps({"ok": False, "findings": [
+        {"severity": "ERROR", "code": "IN_BRAND_BAND", "t": 0.3}, {"severity": "WARN", "code": "TINY_TEXT", "t": 1.0}]}))  # fmt: skip
+    (checks / "static.json").write_text(json.dumps({"ok": True, "findings": []}))
+    summary = scene_code.last_findings(checks)
+    assert "probe: ERROR IN_BRAND_BAND, WARN TINY_TEXT" == summary
+    assert scene_code.last_findings(tmp_path / "none") == "none"

@@ -308,7 +308,7 @@ def planned_batch(run: Path) -> ActionBatch:
                     "read": references(*guide),
                     "what": ("outline refactor" if (run / "outline.json").exists() else "outline")
                     + " mode — from content.md: "
-                    + "; ".join(errors[:3]),
+                    + "; ".join(errors),
                 }
             ],
         )
@@ -333,7 +333,7 @@ def planned_batch(run: Path) -> ActionBatch:
                     "target": "script",
                     "what": ("script refactor" if (run / "script.json").exists() else "script")
                     + " mode — "
-                    + "; ".join(errors[:3]),
+                    + "; ".join(errors),
                     "read": references("standards.md", "script-writing.md", "transitions.md", "script-review.md"),
                 }
             ],
@@ -377,7 +377,7 @@ def planned_batch(run: Path) -> ActionBatch:
                         "read": planning,
                         "what": ("skeleton refactor" if (run / plan_file).exists() else "skeleton write")
                         + f" mode — run `text-2-shorts plan-task . --scene {scene_id}` first — "
-                        + "; ".join(errors[:3]),
+                        + "; ".join(errors),
                     }
                 ],
             )
@@ -399,7 +399,7 @@ def planned_batch(run: Path) -> ActionBatch:
                                 if not clip_planned(plan, clip)
                                 else "clip refactor mode — "
                             )
-                            + "; ".join(errors[:3]),
+                            + "; ".join(errors),
                         }
                     ],
                 )
@@ -416,7 +416,7 @@ def planned_batch(run: Path) -> ActionBatch:
                         "file": plan_file,
                         "read": planning,
                         "what": "skeleton refactor mode — give the missing on-screen text to the clip that should "
-                        "show it — " + "; ".join(errors[:3]),
+                        "show it — " + "; ".join(errors),
                     }
                 ],
             )
@@ -543,7 +543,7 @@ def planned_batch(run: Path) -> ActionBatch:
                         "agent": "audio-refactorer",
                         "target": scene_id,
                         "read": production,
-                        "what": "; ".join(problems[:3]),
+                        "what": "; ".join(problems),
                     }
                 ],
             )
