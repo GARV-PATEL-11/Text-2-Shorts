@@ -19,4 +19,10 @@ def handle_serve_command(arguments) -> None:
     print(f"Text-2-Shorts: {link}")
     print("  opening it in your browser; sign in there with Claude Code's account (Ctrl+C to stop)")
     threading.Timer(1.5, webbrowser.open, [link]).start()  # once uvicorn is listening
-    uvicorn.run(create_app(sign_in_token=token), host="127.0.0.1", port=arguments.port, log_level="warning")
+    uvicorn.run(
+        create_app(sign_in_token=token),
+        host="127.0.0.1",
+        port=arguments.port,
+        log_level="warning",
+        timeout_graceful_shutdown=5,  # a console stream stays open while its turn runs: don't wait for it (F31)
+    )

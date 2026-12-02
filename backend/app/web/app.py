@@ -44,7 +44,7 @@ import secrets
 import shutil
 import subprocess
 import time
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
 import faraday_logging
@@ -146,7 +146,12 @@ def create_app(runs_directory: Path = RUNS_DIRECTORY, sign_in_token: str | None 
     """The website and its API. Signing in uses the Claude account Claude Code is signed in to on this computer; with
     `sign_in_token` (the one `serve` opens the browser with) it also needs that token, so another program or user on
     this machine cannot open a session on the owner's Claude account (F1/H6)."""
-    app = FastAPI(title="Text-2-Shorts", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        await run_in_threadpool(console.stop_all)  # a restart must not leave a turn running orphaned (F31)
+
+    app = FastAPI(title="Text-2-Shorts", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     sessions = auth.Sessions()
     browser = faraday_logging.channel("frontend")
     runs_directory.mkdir(parents=True, exist_ok=True)  # a fresh clone has no artifacts/runs yet

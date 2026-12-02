@@ -526,6 +526,22 @@ def stop_turn(run: Path) -> bool:
     return True
 
 
+def stop_all(grace: float = 5.0) -> None:
+    """The server is shutting down: stop every running turn (as Stop does), then make sure its jail is gone, so no
+    orphaned turn goes on working in a run folder a new server may start a turn in (F31)."""
+    turns = list(TURNS.values())
+    for turn in turns:
+        stop_turn(turn.run)
+    deadline = time.monotonic() + grace
+    for turn in turns:
+        if turn.process is not None:
+            try:
+                turn.process.wait(max(0.1, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                turn.process.kill()
+        turn.finished.wait(max(0.1, deadline - time.monotonic()))
+
+
 def clear(run: Path) -> None:
     """/clear: the next message starts a new Claude Code session; this session's allowances end with it."""
 

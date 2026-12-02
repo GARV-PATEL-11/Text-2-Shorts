@@ -601,3 +601,12 @@ def test_cd_into_the_run_before_an_allowed_command_needs_no_prompt(tmp_path):  #
     assert not allowed(f"cd {run} && ffprobe x && rm y")  # still compound after the cd
     assert not allowed(f"cd {run} && env ffprobe x")  # a wrapper runs whatever follows
     assert not allowed("ffprobe x")  # a bare command is Claude Code's own allow-list's business
+
+
+def test_shutting_the_server_down_stops_every_running_turn(running_turn):  # F31: a restart left an orphaned turn
+    run, _client, turn = running_turn
+    deadline = time.monotonic() + 5
+    while turn.process is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    console.stop_all(grace=2)
+    assert turn.finished.wait(5) and turn.process.poll() is not None and console.running(run) is None
