@@ -149,6 +149,8 @@ class PageView:
             return ConsoleEntry(at=entry.at, role="status", text=status, id=entry.id)
         if entry.role == "system" and entry.text.startswith("Conversation Compacted"):
             return None
+        if entry.role == "error" and entry.text != PAUSED and "limit" not in entry.text.lower():
+            return entry.model_copy(update={"text": PAUSED, "stats": None})  # raw errors stored before (or from Claude Code)
         if entry.role in ("you", "claude"):
             self.status = None  # a new step after a reply is shown again
         return entry.model_copy(update={"stats": None}) if entry.stats is not None else entry

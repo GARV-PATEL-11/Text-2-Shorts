@@ -428,6 +428,10 @@ def test_the_page_sees_progress_and_results_never_commands_output_or_figures(tmp
         ("system", "Turn Finished."),
     ]
     assert console.PageView().show(raw[-1]).stats is None
+    stored = console.PageView().show(entry("error", "error_during_execution"))  # a raw error from an older turn
+    assert stored.text == console.PAUSED
+    limit = entry("error", "You've hit your 5-hour limit · resets 12:40am")
+    assert console.PageView().show(limit).text == limit.text
 
 
 def test_a_failed_turn_tells_the_user_plainly_and_keeps_the_details_in_the_log(tmp_path, caplog):
