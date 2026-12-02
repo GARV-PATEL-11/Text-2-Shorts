@@ -3,15 +3,18 @@ Claude Code session command."""
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import secrets
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 from app.config import (
     EFFORT,
+    PYTHON_EXECUTABLE,
     REPOSITORY_ROOT,
     RUN_ENVIRONMENT,
     SCHEMAS_DIRECTORY,
@@ -19,6 +22,9 @@ from app.config import (
     USER_CACHE_DIRECTORY,
     runtime_template_directory,
 )
+
+# Claude Code's CLAUDE_PLUGIN_DATA for a --plugin-dir plugin: "<name>-inline" (name from .claude-plugin/plugin.json)
+PLUGIN_DATA_DIRECTORY = Path.home() / ".claude" / "plugins" / "data" / "text-2-shorts-runtime-environment-inline"
 
 RENDER_JAIL_PREFIX = [
     "bwrap",
@@ -39,8 +45,34 @@ RENDER_JAIL_PREFIX = [
 ]
 
 
+# Runs a command given bwrap's options (--bind/--ro-bind/--ro-bind-try a b, --setenv k v) without a jail: the callers
+# append those options to whatever render_jail_prefix() returns.
+_NO_NESTED_JAIL = (
+    "import os, sys\n"
+    "args, env = sys.argv[1:], dict(os.environ)\n"
+    "while args and args[0].startswith('--'):\n"
+    "    option = args.pop(0)\n"
+    "    if option == '--setenv':\n"
+    "        name = args.pop(0)\n"
+    "        env[name] = args.pop(0)\n"
+    "    else:\n"
+    "        del args[:2]\n"
+    "os.execvpe(args[0], args, env)\n"
+)
+
+
+@functools.cache
+def nested_jail_possible() -> bool:
+    return subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0
+
+
 def render_jail_prefix() -> list[str]:
     """The render jail, plus the chosen template's copy when it lives outside the repo (tests move it to /tmp)."""
+    if os.environ.get("TEXT_2_SHORTS_SESSION_JAIL") and not nested_jail_possible():
+        # ponytail: inside the session jail every command already runs in Claude Code's sandbox (failIfUnavailable,
+        # no unsandboxed commands: read-only system, network only to the voice host), which forbids a nested user
+        # namespace; the render runs in that sandbox. Upgrade path: make sandbox.excludedCommands take effect (F40).
+        return [PYTHON_EXECUTABLE, "-c", _NO_NESTED_JAIL]
     template = runtime_template_directory()
     if template.is_dir() and REPOSITORY_ROOT not in template.resolve().parents:
         return [*RENDER_JAIL_PREFIX, "--ro-bind", str(template), str(template)]
@@ -65,6 +97,9 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
     mounts |= {
         claude_executable.parents[1] if len(claude_executable.parents) > 1 else claude_executable,
         Path(sys.base_prefix),
+        # .venv/bin/python links through uv's minor-version symlink (cpython-3.14-… → cpython-3.14.7-…), which
+        # lives next to base_prefix: without it the link dangles in the jail and every text-2-shorts call fails.
+        Path(sys.base_prefix).parent,
     }
     mounts |= {home / ".aws", home / ".config" / "gcloud"}
     if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
@@ -99,6 +134,7 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
         argv += ["--bind", str(directory), str(directory)]
     # …except what Claude Code on the host would later run or obey: a session cannot plant settings, hooks, skills,
     # agents, commands or plugins there (M15). Missing folders are made empty first, so they cannot be created.
+    PLUGIN_DATA_DIRECTORY.mkdir(parents=True, exist_ok=True)  # made by Claude Code before every hook: EROFS in here
     for name in ("skills", "agents", "commands", "plugins", "hooks", "output-styles"):
         (home / ".claude" / name).mkdir(exist_ok=True)
         argv += ["--ro-bind", str(home / ".claude" / name), str(home / ".claude" / name)]
@@ -112,6 +148,19 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
         "--ro-bind-try",
         str(home / ".claude.json"),
         str(home / ".claude.json.host"),
+        # Claude Code drops an MCP call after 60 s by default; the permission prompt waits ANSWER_SECONDS (600) for
+        # the user's click (app/web/console_permissions.py), so a slower click got a dead call and a stale prompt
+        # headless Claude Code gives up on background subagents 10 minutes after the main loop goes idle and exits, killing
+        # them mid-work (an Opus scene plan or build often takes longer): subagents run in the foreground instead
+        "--setenv",
+        "TEXT_2_SHORTS_SESSION_JAIL",  # renders inside it may need to skip their nested jail (render_jail_prefix)
+        "1",
+        "--setenv",
+        "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS",
+        "1",
+        "--setenv",
+        "MCP_TOOL_TIMEOUT",
+        "630000",
         "--setenv",
         "PATH",
         f"{REPOSITORY_ROOT / '.venv' / 'bin'}:{os.environ.get('PATH', '')}",

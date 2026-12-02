@@ -122,7 +122,9 @@ def test_jail_lets_a_session_write_only_its_own_run(tmp_path):
     run.mkdir(), sibling.mkdir()
     probe = (
         f"touch {run}/ok; touch {sibling}/no 2>/dev/null; touch '{config.REPOSITORY_ROOT}/jail_probe' 2>/dev/null; "
-        f"touch ~/home_probe && test -f ~/.claude.json && command -v text-2-shorts >/dev/null && echo fine"
+        f"touch ~/home_probe && test -f ~/.claude.json && text-2-shorts --help >/dev/null"
+        # Claude Code makes the plugin's data folder before every plugin hook; plugins/ is read-only in here
+        f" && mkdir -p ~/.claude/plugins/data/{sandbox.PLUGIN_DATA_DIRECTORY.name} && echo fine"
     )
     result = subprocess.run(sandbox.build_jail_command(run, ["sh", "-c", probe]), capture_output=True, text=True)
     assert result.stdout.strip() == "fine", result.stderr
@@ -143,6 +145,14 @@ def test_a_session_cannot_plant_settings_hooks_or_skills_that_run_on_the_host_la
         destination = len(turn) - 1 - turn[::-1].index(place)  # … but these are mounted read-only over it
         assert destination > writable and turn[destination - 2] == "--ro-bind", name
     assert "--new-session" in turn  # no terminal of the server's to type into (TIOCSTI)
+    from app.web.console_permissions import ANSWER_SECONDS
+
+    # Claude Code's own MCP call limit (60 s by default) must outlast Faraday's wait for the user's click
+    # headless `claude -p` abandons background subagents after 10 minutes: subagents must run in the foreground
+    at = turn.index("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
+    assert turn[at - 1 : at + 2] == ["--setenv", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1"]
+    timeout_ms = turn[turn.index("MCP_TOOL_TIMEOUT") + 1]
+    assert turn[turn.index("MCP_TOOL_TIMEOUT") - 1] == "--setenv" and int(timeout_ms) > ANSWER_SECONDS * 1000
     assert "--new-session" not in build_jail_command(Path("/tmp/run"), ["claude"], interactive=True)
 
 
@@ -546,3 +556,23 @@ def test_each_critic_has_a_tiered_rubric_the_validator_accepts():
         assert {criterion[2] for criterion in ids} == {"B", "G", "X"}, kind  # basic, good to have, great
         assert {aspect for _, aspect in rows} <= critiques.ASPECTS[kind], kind
     assert (REFERENCES_DIRECTORY / "critique-protocol.md").exists()
+
+
+def test_renders_inside_the_session_jail_run_without_a_nested_jail_when_none_can_be_made(monkeypatch):
+    """Claude Code's sandbox (always on in the session jail) forbids a nested user namespace, so `accept`/`final`
+    could not start their render jail (Fourier run, 2026-12-01: "bwrap: No permissions to create new namespace")."""
+    import subprocess
+    import sys
+
+    monkeypatch.setenv("TEXT_2_SHORTS_SESSION_JAIL", "1")
+    monkeypatch.setattr(sandbox, "nested_jail_possible", lambda: False)
+    prefix = sandbox.render_jail_prefix()
+    assert "bwrap" not in prefix
+    probe = [sys.executable, "-c", "import os; print(os.environ['TEXT_2_SHORTS_LOOK'])"]
+    options = ["--bind", "/tmp", "/tmp", "--setenv", "TEXT_2_SHORTS_LOOK", "{}"]  # what the callers append
+    assert subprocess.run(prefix + options + probe, capture_output=True, text=True).stdout.strip() == "{}"
+    monkeypatch.delenv("TEXT_2_SHORTS_SESSION_JAIL")  # elsewhere (the host, tests) the render jail stays
+    assert sandbox.render_jail_prefix()[0] == "bwrap"
+    turn = sandbox.build_jail_command(Path("/tmp/run"), ["claude", "-p"])
+    assert turn[turn.index("TEXT_2_SHORTS_SESSION_JAIL") - 1 : turn.index("TEXT_2_SHORTS_SESSION_JAIL") + 2] == [
+        "--setenv", "TEXT_2_SHORTS_SESSION_JAIL", "1"]  # fmt: skip
