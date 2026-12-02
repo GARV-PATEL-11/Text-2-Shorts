@@ -144,6 +144,8 @@ def test_a_session_cannot_plant_settings_hooks_or_skills_that_run_on_the_host_la
         place = str(claude / name)
         destination = len(turn) - 1 - turn[::-1].index(place)  # … but these are mounted read-only over it
         assert destination > writable and turn[destination - 2] == "--ro-bind", name
+    settings = len(turn) - 1 - turn[::-1].index(str(claude / "settings.json"))
+    assert turn[settings - 1].endswith("no-settings.json")  # F13: the user's own plugins and hooks stay out of runs
     assert "--new-session" in turn  # no terminal of the server's to type into (TIOCSTI)
     from app.web.console_permissions import ANSWER_SECONDS
 

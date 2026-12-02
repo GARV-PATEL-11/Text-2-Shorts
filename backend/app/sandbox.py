@@ -145,12 +145,10 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
     for name in ("skills", "agents", "commands", "plugins", "hooks", "output-styles"):
         (home / ".claude" / name).mkdir(exist_ok=True)
         argv += ["--ro-bind", str(home / ".claude" / name), str(home / ".claude" / name)]
-    for name, missing in (
-        ("settings.json", RUN_ENVIRONMENT / "workspace" / "no-settings.json"),
-        ("CLAUDE.md", "/dev/null"),
-    ):
-        target = home / ".claude" / name
-        argv += ["--ro-bind", str(target if target.exists() else missing), str(target)]
+    # The user's own settings.json and CLAUDE.md never apply in a run (F13): their plugins and hooks injected unrelated
+    # instructions into the session and every subagent. A run gets only runtime-environment's settings and plugin.
+    for name, empty in (("settings.json", RUN_ENVIRONMENT / "workspace" / "no-settings.json"), ("CLAUDE.md", "/dev/null")):
+        argv += ["--ro-bind", str(empty), str(home / ".claude" / name)]
     for name in sorted(secret_environment()):  # F37: a session that runs `env` must not see the TTS keys
         argv += ["--unsetenv", name]
     argv += [
