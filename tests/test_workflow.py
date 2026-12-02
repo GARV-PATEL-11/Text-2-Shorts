@@ -1144,7 +1144,9 @@ def test_a_later_critique_round_is_told_to_check_the_change(tmp_path):  # O3
     assert "round 2" in follow_up.what and "what the refactor changed" in follow_up.what
 
 
-def test_past_85_percent_of_a_usage_window_every_step_waits_for_the_users_go_ahead(tmp_path, no_usage_reported_yet):
+def test_past_85_percent_of_a_usage_window_every_step_waits_for_the_users_go_ahead(
+    tmp_path, no_usage_reported_yet, monkeypatch
+):
     import time
 
     def used(percent, resets_in=3600):
@@ -1168,6 +1170,12 @@ def test_past_85_percent_of_a_usage_window_every_step_waits_for_the_users_go_ahe
     assert driver.next_actions(tmp_path).actions[0].do == "ask_user"  # the next step asks again
     used(97, resets_in=-60)  # that window has reset since it was read: it no longer counts
     assert driver.next_actions(tmp_path).actions[0].agent == "plan-critic"
+    from schemas.session import Action, ActionBatch
+
+    used(86)  # F71: a step with no subagent spends next to nothing: no question (usage-ok ran 5x in 40 s for writes)
+    writing = ActionBatch(stage="5 production", actions=[Action(do="write", what="record", file="x/changes.json")])
+    monkeypatch.setattr(driver, "planned_batch", lambda run: writing)
+    assert driver.next_actions(tmp_path) is writing
 
 
 def test_a_loop_counts_failures_in_a_row_and_a_success_clears_it(tmp_path):

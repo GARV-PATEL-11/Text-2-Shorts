@@ -58,12 +58,12 @@ CHECKPOINT_QUESTIONS = {
 
 
 def next_actions(run: Path) -> ActionBatch:
-    """The planned batch, unless a Claude usage window is USAGE_GATE_PERCENT full: then the user decides, one step at
+    """The planned batch, unless a Claude usage window is USAGE_GATE_PERCENT full: then the user decides, one subagent step at
     a time (`text-2-shorts usage-ok .` lets exactly that batch through; the next one asks again)."""
     planned = planned_batch(run)
     over = window_over(USAGE_GATE_PERCENT)
-    if over is None or all(action.do == "ask_user" for action in planned.actions):
-        return planned
+    if over is None or not any(action.do == "subagent" for action in planned.actions):
+        return planned  # only subagents spend real usage: writes, commands and questions go on (F71)
     if load_state(run).usage_ok == content_hash(planned.model_dump()):
         return planned
     window, read_at = over
