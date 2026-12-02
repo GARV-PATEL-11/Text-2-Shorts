@@ -260,8 +260,19 @@ def test_a_subagent_cannot_approve_a_checkpoint(tmp_path):  # M31: approving is 
     assert past_the_gate.returncode == 2  # going on past the usage gate is the user's call too
     other = run_hook({**asked, "agent_id": "a1", "tool_input": {"command": "text-2-shorts validate . plan"}})
     assert other.returncode == 0
+    for route in (  # F17: the same command by another route (seen in the Fourier run: a $TMPDIR/t2s.py launcher)
+        '"$TMPDIR/t2s.py" approve . plan',
+        "python -m app.cli approve . scenes --force",
+        'T=text-2-shorts; $T usage-ok "$PWD"',
+    ):
+        assert run_hook({**asked, "agent_id": "a1", "tool_input": {"command": route}}).returncode == 2, route
+    reading = run_hook({**asked, "agent_id": "a1", "tool_input": {"command": "grep -c approve decisions.jsonl"}})
+    assert reading.returncode == 0  # a word in a search is not an approval
+    for name in ("state.json", "decisions.jsonl"):  # nobody edits the ledger by hand, not even the session
+        edit = run_hook({**asked, "tool_name": "Write", "tool_input": {"file_path": str(run / name)}})
+        assert edit.returncode == 2 and "text-2-shorts" in edit.stderr, name
     hooks = json.loads((RUN_ENVIRONMENT / "hooks" / "hooks.json").read_text())["hooks"]
-    assert hooks["PreToolUse"][0]["matcher"] == "Bash"
+    assert hooks["PreToolUse"][0]["matcher"] == "Bash|Write|Edit|MultiEdit"
 
 
 def test_a_crashing_hook_blocks_instead_of_waving_the_file_through(tmp_path, monkeypatch, capsys):  # L1
