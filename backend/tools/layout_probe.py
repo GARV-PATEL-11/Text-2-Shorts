@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -101,6 +102,14 @@ def main():
         config.frame_height / 2 - arguments.margin,
     )
 
+    look = json.loads(os.environ.get("TEXT_2_SHORTS_LOOK") or "null")  # the template: subtitles take a bottom band
+    subtitles = (look or {}).get("subtitles") or {}
+    subtitle_top = (
+        -config.frame_height / 2 + subtitles["position"]["reserve"] * config.frame_height
+        if subtitles.get("on") and subtitles["position"]["anchor"] == "bottom"
+        else None
+    )  # same band as look_renderer.safe_area keeps free
+
     findings, timeline, elapsed_seconds = [], [], 0.0
     original_play = Scene.play
 
@@ -126,6 +135,17 @@ def main():
         for mobject in check:
             box = bounding_box(mobject)
             name = type(mobject).__name__
+            if subtitle_top is not None and not zoomed and box[1] < subtitle_top - 1e-3:
+                findings.append(
+                    {
+                        "severity": "ERROR",
+                        "code": "IN_SUBTITLE_BAND",
+                        "t": round(elapsed_seconds, 2),
+                        "event": label,
+                        "mobject": name,
+                        "bbox": [round(x, 2) for x in box],
+                    }
+                )
             if (
                 box[0] < center_x - half_width
                 or box[2] > center_x + half_width

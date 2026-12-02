@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 import sys
 from pathlib import Path
 
@@ -19,7 +18,7 @@ from schemas.api import LookCatalogue, LookElement, LookOption, LookTemplate, Lo
 from schemas.requirements import VideoTemplate
 
 from app.config import TEMPLATES_DIRECTORY, runtime_template_directory
-from app.utilities import format_validation_errors, write_json
+from app.utilities import format_validation_errors, write_atomic, write_json
 from app.workflow.artifacts import load_brief
 
 
@@ -93,12 +92,25 @@ def install_template(run: Path) -> Path:
     lives in backend/templates/; the run environment gets only what the chosen one needs. The folder is shared, so the
     last template chosen is the one there; renders still take their run's own look (TEXT_2_SHORTS_LOOK)."""
     target = runtime_template_directory()
-    target.mkdir(parents=True, exist_ok=True)
-    write_json(target / "template.json", current_template(run))
-    write_json(target / "look.json", drawing(run))
-    for name in ("look_renderer.py", "faraday-logo.svg"):  # the renderer and the mark it draws
-        shutil.copyfile(TEMPLATES_DIRECTORY / name, target / name)
+    wanted = {
+        "template.json": json.dumps(current_template(run), indent=2, ensure_ascii=False).encode(),
+        "look.json": json.dumps(drawing(run), indent=2, ensure_ascii=False).encode(),
+        **{name: (TEMPLATES_DIRECTORY / name).read_bytes() for name in ("look_renderer.py", "faraday-logo.svg")},
+    }
+    # only what differs is written: `task` installs again from inside the run's jail, where this folder is read-only
+    changed = {name: data for name, data in wanted.items() if not _same_bytes(target / name, data)}
+    if changed:
+        target.mkdir(parents=True, exist_ok=True)
+        for name, data in changed.items():
+            write_atomic(target / name, data.decode())
     return target
+
+
+def _same_bytes(path: Path, data: bytes) -> bool:
+    try:
+        return path.read_bytes() == data
+    except OSError:
+        return False
 
 
 def choose_template(run: Path, name: str, settings: list[str]) -> Path:

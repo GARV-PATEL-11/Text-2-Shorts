@@ -1,6 +1,6 @@
 ---
 name: video-critic
-description: Use when a Text-2-Shorts scene has a fresh 720p preview from `text-2-shorts preview` and needs its video critique round before CP3 — one tiered, scored round per call, at most 3 rounds per scene.
+description: Use when a Text-2-Shorts scene has a fresh 480p preview from `text-2-shorts preview` and needs its video critique round before CP3 — one tiered, scored round per call, at most 3 rounds per scene.
 tools: Read, Write, Edit, Glob, Bash
 model: claude-sonnet-5-5
 effort: medium
@@ -27,7 +27,8 @@ Follow `critique-protocol.md` for tiers, scoring, issue writing, output and repl
 | V-B2 | plan-match | On-screen formulas, labels and numbers are exactly what the plan says. |
 | V-B3 | plan-match | From s02 the scene opens with its `transition_in`. It starts on an empty frame and ends faded out. |
 | V-B4 | sync | No problem is left in `sync.json`: beats within 0.35 s, `audio_fits` true, and no voice running past its animation. |
-| V-B5 | render | Nothing overlaps, is clipped or is off-frame. Text is legible at 720p. |
+| V-G2 note | font | Template fonts load only inside the render, so `fc-list`/`fc-match` never show them; judge the rendered letters. |
+| V-B5 | render | Nothing overlaps, is clipped or is off-frame. Text is legible: judge its size, not 480p blur (the final renders at 1440p). |
 | V-B6 | render | No leftovers that should have left, no empty or black frames mid-scene, no artefacts. |
 
 **Good to have (G): expected quality.**

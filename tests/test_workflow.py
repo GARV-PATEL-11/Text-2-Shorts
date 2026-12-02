@@ -1511,3 +1511,24 @@ def test_the_visual_director_task_is_filled_from_the_run_and_its_plan_lives_in_p
         write_json_file(tmp_path / "scenes" / "s01" / "plan.json", {**plan, "execution_plan": broken})
         assert any(message in error for error in validation.validate_plan(tmp_path, "s01")), message
     assert "CLIP 2" in visual_director.clip_block(plan["execution_plan"], 2)
+
+
+def test_installing_the_same_template_again_writes_nothing(tmp_path, runtime_template_in_a_temporary_folder):
+    """`task` re-installs the run's template, but inside the run's jail runtime-environment/template/ is read-only:
+    an unchanged template must not be written again (Fourier run, 2026-12-01: OSError read-only file system)."""
+    import os
+    import stat
+
+    from app.workflow import templates
+
+    write_brief(tmp_path)
+    templates.choose_template(tmp_path, "obsidian", [])  # installs it
+    folder = runtime_template_in_a_temporary_folder
+    files = [folder / name for name in os.listdir(folder)]
+    for path in [*files, folder]:
+        path.chmod(path.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    try:
+        assert templates.install_template(tmp_path) == folder  # read-only, unchanged: no write, no error
+    finally:
+        for path in [folder, *files]:
+            path.chmod(path.stat().st_mode | stat.S_IWUSR)

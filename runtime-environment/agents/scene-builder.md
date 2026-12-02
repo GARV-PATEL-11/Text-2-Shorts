@@ -30,7 +30,7 @@ LOOP (stop as soon as `./check all` exits 0)
 1. Write scene_code.py implementing every event of the plan, in order; run checks X1-X12 and fix every failure.
 2. `./check static` → fix every ERROR. Do not render while it fails.
 3. `./check probe` → fix OUT_OF_FRAME, OVERLAP, CLIP_TOO_SHORT, CLIP_METHOD_MISSING.
-4. `./check render` → 720p30 draft of every clip; on failure fix the root cause, then from step 2 again.
+4. `./check render` → 480p draft of every clip; on failure fix the root cause, then from step 2 again.
 5. `./check frames` → Read the frames. Fix only what geometry cannot catch: wrong object highlighted, poor
    contrast, an event that does not show what the narration says. At most 2 look passes.
 6. Write CHANGES.md (codegen-system.md OUTPUT, parts A and C): one line per deviation from the plan, or "none".

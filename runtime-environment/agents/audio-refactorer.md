@@ -19,18 +19,30 @@ touch clip code.
 - `scenes/sNN/plan.json` (the SSML and the beats).
 - References: `audio-ssml.md` (allowed tags and limits) and `critique-protocol.md` §5 (refactoring rules).
 
+Measure from `sync.json` only. If its beats have no `shown_at` (the scene code didn't mark them with `self.beat(n)`),
+stop and report a clip rebuild; never guess an offset from the critique text (Fourier run: a guessed fix added a
+pause before an early picture and made it worse).
+
 ## Fixes by problem
 | Problem in `sync.json` | Fix, in this order |
 |---|---|
 | `offset > 0`: the picture comes after the words | Insert or lengthen a `<break>` just before the beat's phrase, by about the offset. |
-| `offset < 0`: the picture comes before the words | Shorten or remove a break before the phrase. If there is none, speed up the stretch before it with `<prosody rate>`, never above 110%. |
-| the voice runs past its animation (`audio_fits` false) | Shorten breaks first, then speed up slightly (never above 110%). |
+| `offset < 0`: the picture comes before the words | Shorten or remove a break before the phrase. If there is none, it needs a clip rebuild (the picture moves), not a faster voice. |
+| the voice runs past its animation (`audio_fits` false) | Shorten breaks. If that is not enough, it needs a clip rebuild (a longer hold), not a faster voice. |
+| the video is longer than the voice | Spread the spare seconds as `<break>`s before the beats that need them and at the clip's end hold; never slow the voice to fill time. |
 | a highlight misses the words pointing at it (V-G1) | Move the break so that "this", "here" or "notice" lands on the highlight. |
 
 ## Rules
 - Fix every basic sync issue (V-B4) first, then the good ones (V-G1). Keep the pause after each key result unless
   removing it is the only fix.
-- Stay within audio-ssml.md: rate 85–110%, only the allowed tags, every clip at 4–20 s of audio.
+- Stay within audio-ssml.md: only the allowed tags, every clip at 4–20 s of audio.
+- **Constant pace (user rule, 2026-12-01):** sync with pauses, never with speed. Keep every clip at the scene's
+  base rate: don't add or change `<prosody rate>` for timing (a planned rate change for meaning stays as it is), so
+  the words per minute stay smooth from clip to clip. The video may run slightly longer than the voice; the extra
+  time goes into breaks and the end hold.
+- **No lag (user rule, 2026-12-01):** pauses stay natural. Lengthen or add a break by at most 0.6 s, and add at most
+  1.0 s of breaks to a clip in total. An offset that needs more is fixed by moving the picture (report it as a clip
+  rebuild with the beat's spoken time), not by stretching the voice with silence.
 - If timing can't fix an offset (the animation shows the wrong thing, or a beat is missing), it needs a clip
   rebuild. Report it and don't force it.
 

@@ -123,13 +123,16 @@ def test_task_accept_status_final(tmp_path, monkeypatch):
     assert (scene_directory / "scene_code.py").read_text() == SCENE_CODE
     checks = json.loads((work / "checks" / "render.json").read_text())
     assert checks["ok"] and checks["durations"]["clip_02"] >= 3.1  # lead-in + narration + hold
-    assert video_format(work / checks["videos"]["clip_02"]) == (1280, 720, "30/1")  # draft
+    assert video_format(work / checks["videos"]["clip_02"])[:2] == (854, 480)  # draft: 480p (-ql, 15 fps)
     assert not [step for step in status.next_steps(run) if "build" in step]  # nothing stale
     too_short = SCENE_CODE.replace("        self.wait(CLIP_2_SECONDS - 0.5)\n", "")
     failed = build_scene(too_short)
     assert failed.status == "FAILED" and "probe: CLIP_TOO_SHORT" in failed.open_findings
     missing = SCENE_CODE.replace("        self._clip_2()\n", "")
     assert build_scene(missing).status == "FAILED"  # a planned clip that never runs → rejected
+    unmarked = SCENE_CODE.replace("        self.beat(1)\n", "", 1)  # clip 1 never says when its beat shows
+    failed = build_scene(unmarked)
+    assert failed.status == "FAILED" and "probe: BEAT_NOT_MARKED" in failed.open_findings  # sync.json needs shown_at
     assert (scene_directory / "scene_code.py").read_text() == SCENE_CODE  # the accepted file stays installed
     assert any("build s01" in step for step in status.next_steps(run))
     build_scene(SCENE_CODE)
@@ -158,7 +161,7 @@ def test_task_accept_status_final(tmp_path, monkeypatch):
         approve(run, "scenes")  # CP3 needs the scene preview, the sync report and a video critique
     production_commands.handle_preview_command(argparse.Namespace(run=str(run), scene="s01"))
     preview = scene_directory / "preview.mp4"
-    assert video_format(preview) == (1280, 720, "30/1")  # drafts: 720p30
+    assert video_format(preview)[:2] == (854, 480)  # drafts: 480p (-ql, 15 fps)
     sync = json.loads((scene_directory / "sync.json").read_text())
     assert [clip["clip_id"] for clip in sync["clips"]] == ["s01c01", "s01c02"] and "in_sync" in sync
     with pytest.raises(SystemExit, match="video_critique"):
@@ -236,3 +239,26 @@ def test_retiming_the_audio_keeps_the_clip_code_and_cp2_but_asks_cp3_again(tmp_p
     steps = status.next_steps(tmp_path)
     assert not any(step.startswith(("CP1", "CP2", "build")) for step in steps)  # code and plan approvals still hold
     assert any(step.startswith("CP3") for step in steps)  # the scene's audio changed: preview again
+
+
+def test_content_in_the_subtitle_band_fails_the_probe(tmp_path):
+    """Subtitles are drawn at the bottom when the template has them on: scene content there would sit under them
+    (Fourier run s03, 2026-12-01: BOTTOM_BAR labels over the subtitles)."""
+    import os
+    import sys
+
+    (tmp_path / "scene.py").write_text(
+        "from manim import *\nclass Low(Scene):\n    def construct(self):\n"
+        "        self.add(Text('caption').to_edge(DOWN, buff=0.4))\n        self.wait(1)\n"
+    )
+    look = {"subtitles": {"on": True, "position": {"anchor": "bottom", "reserve": 0.14}}}
+    probe = Path(__file__).resolve().parents[1] / "backend" / "tools" / "layout_probe.py"
+    result = subprocess.run(
+        [sys.executable, str(probe), "scene.py", "Low", "--json"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "TEXT_2_SHORTS_LOOK": json.dumps(look)},
+    )
+    codes = [finding["code"] for finding in json.loads(result.stdout)["findings"]]
+    assert "IN_SUBTITLE_BAND" in codes, result.stdout[-500:]

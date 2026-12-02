@@ -143,7 +143,9 @@ def prepare_scene(run: Path, scene_id: str) -> str:
         scene_id=scene_id,
         scene_class_name=class_name(scene_id),
         clips=[
-            SceneTaskClip(name=f"clip_{clip.index:02d}", seconds=clip_seconds(audio[clip.clip_id].seconds))
+            SceneTaskClip(
+                name=f"clip_{clip.index:02d}", seconds=clip_seconds(audio[clip.clip_id].seconds), beats=len(clip.beats)
+            )
             for clip in plan.clips
         ],
         api_index=str(API_INDEX_PATH),

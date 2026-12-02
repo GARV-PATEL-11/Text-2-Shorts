@@ -10,12 +10,12 @@ sections.
    length from the voice) → **scene-builder** subagent writes `scenes/sNN/work/scene_code.py`
    (`references/codegen-system.md`: one class, a `_clip_N` method per clip) and runs `./check all` →
    `text-2-shorts accept . sNN` re-checks it in a jail and installs it as `scenes/sNN/scene_code.py`. Drafts render
-   at 720p30. A scene that fails accept 3 times from the same inputs: `next` says so; show the user the findings
+   at 480p. A scene that fails accept 3 times from the same inputs: `next` says so; show the user the findings
    and record their hint as a visual change request on one of its clips, which lets the scene-builder try again.
    Likewise 3 out-of-sync previews in a row, or 3 accuracy reviews in a row that still find an ERROR, stop the
    loop: the checkpoint shows what is left, and the user accepts it or asks for a change.
 3. Preview: `text-2-shorts preview . sNN` → `scenes/sNN/preview.mp4` (the whole scene with its opening transition,
-   720p30, with audio), `sync.json` (the changes-made document: per beat when it is said vs shown, whether each
+   480p, with audio), `sync.json` (the changes-made document: per beat when it is said vs shown, whether each
    clip's audio fits, each clip's CHANGES.md) and `preview_sheet_*.png`.
 4. Audio sync: while `sync.json` lists problems → **audio-refactorer** subagent (re-times the SSML, re-voices,
    previews again). A problem timing cannot fix (wrong or missing animation) → `text-2-shorts feedback . sNNcMM

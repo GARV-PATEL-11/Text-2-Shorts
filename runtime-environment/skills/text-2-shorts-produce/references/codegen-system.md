@@ -67,6 +67,9 @@ TEMPLATE_REFERENCE:
     TPL_TEXT   = "#E8E6E3"     # TPL.text   (values come from the template)
     TPL_ACCENT = "#4FB3BF"     # TPL.accent
 NEVER set the background: the harness draws TEMPLATE's backdrop (rule C8).
+ALWAYS mark every planned beat (S-SYNC): call `self.beat(n)` right before the `self.play` that shows beat n of the
+clip, n = 1..k in the clip's beat order (a "[pause]" beat too, where its hold starts). `./check` fails with
+BEAT_NOT_MARKED otherwise, and sync.json needs these marks to compare what is shown with when the voice says it.
 NEVER use Manim color constants (WHITE, BLUE, YELLOW_C, ...) or any hex
 value not in TEMPLATE_REFERENCE (rules C1-C3).
 ```
@@ -104,7 +107,9 @@ Zone anchors, as fractions of the frame radii. Never hardcode coordinates.
     TOP_STRIP   = UP * FY * 0.80
     MAIN_CANVAS = DOWN * FY * 0.10
     SIDE_PANEL  = RIGHT * FX * 0.62
-    BOTTOM_BAR  = DOWN * FY * 0.82
+    BOTTOM_BAR  = the bottom of TEMPLATE's SAFE AREA (y_min): align the
+                  object's bottom edge to it; with subtitles on, below it
+                  is the subtitle band, and ./check fails (IN_SUBTITLE_BAND)
     CENTER      = ORIGIN
     FULL_SCREEN = ORIGIN   (and scale_to_fit_width(config.frame_width
                             - 2 * MED_LARGE_BUFF))
@@ -166,6 +171,7 @@ class <SCENE_CLASS_NAME>(<Scene class from SCENE_OVERVIEW>):
     def _clip_1(self, o: dict) -> None:
         """CLIP 1 | t=0.0s -> t=6.0s | "<title>" | KEY IDEA: <...>"""
         # [1.01] t=0.0-1.0 ENTER loss_axes | speech: "Here is the loss"
+        self.beat(1)                            # REQUIRED: where beat 1 starts to show (S-SYNC)
         ...
 
     def construct(self) -> None:

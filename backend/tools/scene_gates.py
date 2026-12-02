@@ -75,6 +75,7 @@ def probe(task: SceneTask) -> bool:
         "--budget",
         ",".join(f"{clip.name}={clip.seconds}" for clip in task.clips),
         "--json",
+        env={**os.environ, "TEXT_2_SHORTS_LOOK": json.dumps(task.look)},
     )
     try:
         report = json.loads(process.stdout)
@@ -93,6 +94,19 @@ def probe(task: SceneTask) -> bool:
         for clip in task.clips
         if clip.name not in spans
     ]
+    marked = report.get("beats", {})
+    findings += [
+        {
+            "severity": "ERROR",
+            "code": "BEAT_NOT_MARKED",
+            "t": 0,
+            "event": clip.name,
+            "mobject": f"call self.beat(n) where beat n starts to show, n = 1..{clip.beats} (sync.json compares it "
+            f"with when the voice says it); marked: {sorted(marked.get(clip.name, {}), key=int) or 'none'}",
+        }
+        for clip in task.clips
+        if clip.name in spans and len(marked.get(clip.name, {})) < clip.beats
+    ]
     return save_gate_result(
         "probe",
         not any(finding["severity"] == "ERROR" for finding in findings),
@@ -103,7 +117,7 @@ def probe(task: SceneTask) -> bool:
 
 
 def render(task: SceneTask) -> bool:
-    """A draft of the whole scene (1280×720 at 30 fps), every clip its own section video."""
+    """A draft of the whole scene (854×480 at 15 fps, like every preview), every clip its own section video."""
     compose(task)
     shutil.rmtree("media", ignore_errors=True)
     process = run_tool(
@@ -113,7 +127,7 @@ def render(task: SceneTask) -> bool:
         "--scene-id",
         task.scene_id,
         "--quality",
-        "m",
+        "l",  # 480p15: drafts are for looks and checks; only `final` renders 1440p
         env={**os.environ, "TEXT_2_SHORTS_LOOK": json.dumps(task.look)},
     )
     try:

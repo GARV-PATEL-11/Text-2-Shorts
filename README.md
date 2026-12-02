@@ -38,7 +38,7 @@ scene previews and the final video; approve checkpoints, ask for changes and mar
 Each stage starts from the approved output of the one before, and the commands enforce it: plans are rejected
 before CP1; `voice`, `task` and `preview` refuse to run before CP2; editing an approved artifact makes its
 checkpoint stale. `text-2-shorts next <run>` hands the session the exact next batch of work; scenes are produced
-one after another, each its one `scene_code.py` that must pass `accept`, and CP3 approves them all at once. Everything is drafted at 720p30; only the delivery is rendered at 1440p, 120 fps. Every stage,
+one after another, each its one `scene_code.py` that must pass `accept`, and CP3 approves them all at once. Everything is drafted at 480p (15 fps); only the delivery is rendered at 1440p, 120 fps. Every stage,
 scene and clip has a status (pending · in_progress · completed · failed · requires_refactoring ·
 requires_user_approval · approved), kept in `state.json` and shown by `status`.
 
@@ -49,7 +49,7 @@ requires_user_approval · approved), kept in `state.json` and shown by `status`.
 | 2 Outline | `outline.json`: segments with type, timing, talking points, visual plan — validated by `VideoOutline` and the approach's stages (`backend/schemas/outline_models/approaches.py`) | every stage in order, segment count, 10–120 s, transitions, visual-plan rules → **CP0** | `outline-<approach>.md`, one per approach (generated from the approach table by `runtime-environment/prompts/export_references.py`) |
 | 3 Complete script | `script.json`: index scene s01 (what the video covers), then one scene per outline segment: objective, key concepts, duration, spoken bridge, full narration, on-screen text, animations, audio and transition needs, dependencies; `script_review.json` | objectives covered, every segment narrated in order, bridges, word budget, length ±20%, no accuracy ERROR → **CP1**; changes asked at CP1 → one **script-critic** round, one refactor, back to the user | `script-writing.md`, `script-review.md`, `transitions.md` |
 | 4 Visual + audio plans | per scene the Visual Director's `plan.json`: its `execution_plan` (atomic, time-ordered events: what, how, where, look, speech, why) and the fields derived from it: composition, opening transition, clips (narration slice, beats, positions, entry/exit) with **SSML** (waits, pauses, pace) and sound effects (the user's files); scored critique rounds; `plan_review.json` | narration = script word for word, on-screen text shown, valid SSML, **plan-critic score ≥ 85, ≤ 3 rounds**, no accuracy ERROR → **CP2** | `scene-visual-planning.md`, `audio-ssml.md` |
-| 5 Scene code + video | scene by scene: audio from SSML → the **scene-builder** writes the scene's one `scene_code.py` (a `_clip_N` method per clip, 720p30 drafts, CHANGES.md) → scene preview + `sync.json` → **audio-refactorer** re-times the SSML → **video-critic score ≥ 85, ≤ 3 rounds**, each refactor recorded in `changes.json` → `changes.txt` | `./check` + jailed `accept`, speech in sync with animation; below the threshold after 3 rounds: requires attention → **CP3** for all scenes at once | `scene-production.md` |
+| 5 Scene code + video | scene by scene: audio from SSML → the **scene-builder** writes the scene's one `scene_code.py` (a `_clip_N` method per clip, 480p drafts, CHANGES.md) → scene preview + `sync.json` → **audio-refactorer** re-times the SSML → **video-critic score ≥ 85, ≤ 3 rounds**, each refactor recorded in `changes.json` → `changes.txt` | `./check` + jailed `accept`, speech in sync with animation; below the threshold after 3 rounds: requires attention → **CP3** for all scenes at once | `scene-production.md` |
 | Final | `final.mp4`, 2560×1440 at 120 fps: stream parameters checked, scenes joined with the template's transition, music and sound effects mixed | media and delivery checks (resolution, 16:9, frame rate, audio, loudness, true peak, silence, black frames, decoding, duration, completeness) → **CP4** | — |
 
 Transitions have two levels: between clips of a scene, continuity with simple moves (the entry state is the
@@ -120,7 +120,7 @@ flowchart TD
         CG[/"codegen-system.md (CG1-CG13, X1-X12)<br/>codegen-task.md"/] --> TK2
         TK2 --> SB(["scene-builder · Opus<br/>agents/scene-builder.md"])
         SB --> WC["scenes/sNN/work/scene_code.py · CHANGES.md<br/>TASK.json (SceneTask)"]
-        WC --> CK{{"./check → scene_gates.py<br/>static: validate_manim_code · probe: layout_probe<br/>render: scene_harness (720p30) · frames"}}
+        WC --> CK{{"./check → scene_gates.py<br/>static: validate_manim_code · probe: layout_probe<br/>render: scene_harness (480p) · frames"}}
         CK --> AC{{"text-2-shorts accept . sNN<br/>same gates, in the bubblewrap jail"}}
         AC --> SCD["scenes/sNN/scene_code.py"]
         SCD --> PV{{"text-2-shorts preview . sNN<br/>scene_harness + assemble_clips"}}
@@ -204,7 +204,7 @@ artifacts/runs/<id>/                        one run = one workspace (git-ignored
 | `validate <run> brief\|topics\|content\|outline\|preferences\|script\|script-critique\|script-review\|plan\|plan-review\|plan-critique\|video-critique\|changes` | schema + rules for what the session wrote |
 | `templates` · `template <run> <name> [--set element=variant \| custom.element=value \| key=value]` | the starter templates · writes `template.json` (the website's Template stage does the same) |
 | `next <run> [--json]` | the exact next batch: who does what (you, a subagent, a command, the user), for which target, reading which files; one stage at a time |
-| `preview <run> sNN` | the whole scene at 720p30 with audio, `sync.json` (spoken vs shown time per beat, audio fit, builders' CHANGES.md), contact sheets |
+| `preview <run> sNN` | the whole scene at 480p with audio, `sync.json` (spoken vs shown time per beat, audio fit, builders' CHANGES.md), contact sheets |
 | `hash <run> script\|sNN [plan\|video]` · `doc <Names>` | the version id a critique round records · Manim 0.20.1 API cards for planners and critics |
 | `voice <run>` | narration per clip via AWS Polly or Google Cloud TTS: symbols, units, abbreviations and M-vs-m spoken correctly (`backend/app/narration.py`), SSML pauses, word timings → beat start times; only changed clips are re-synthesised |
 | `task <run> sNN` | prepares `scenes/sNN/work/` (`TASK.json`, `./check`, the accepted file to start from) and prints the scene-builder's task |

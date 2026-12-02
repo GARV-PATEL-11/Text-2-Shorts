@@ -10,7 +10,7 @@ see your files and you cannot change theirs.
 - Stages, in order: template (template.json, chosen by the user on the website; template checkpoint) →
   requirements (brief.json, topics.md, content.md; requirements checkpoint) → outline (outline.json, CP0) → complete script (script.json, CP1; one
   script-critic round per change the user asks for) → scene visual + audio plans (scenes/sNN/plan.json with SSML,
-  plan-critic ≤ 3 scored rounds, CP2) → per scene: its scene_code.py (scene-builder), 720p30 preview + sync
+  plan-critic ≤ 3 scored rounds, CP2) → per scene: its scene_code.py (scene-builder), 480p preview + sync
   report, audio-refactorer, video-critic ≤ 3 scored rounds with changes.json (CP3) → final 1440p120 (CP4). Optional
   after that: the user reshuffles the look on the website (no Claude); then only re-render previews (CP3) and the final.
   Every stage, scene and clip has a status (pending · in_progress · completed · failed · requires_refactoring ·

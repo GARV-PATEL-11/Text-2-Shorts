@@ -485,7 +485,7 @@ def planned_batch(run: Path) -> ActionBatch:
                         "do": "command",
                         "command": f"text-2-shorts preview . {scene_id}",
                         "target": scene_id,
-                        "what": "720p30 scene preview + sync.json",
+                        "what": "480p scene preview + sync.json",
                     }
                 ],
             )

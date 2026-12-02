@@ -45,6 +45,7 @@ if _LOOK:
     sys.path.insert(0, {runtime!r})
     import look_renderer
     look_renderer.register_fonts()
+_SUBTITLES = json.loads(os.environ.get("TEXT_2_SHORTS_SUBTITLES") or "null")  # clip → [[word, seconds into it]]
 _TARGET = os.environ.get("TEXT_2_SHORTS_TARGET_CLIP")      # render only this clip's frames
 _STOP_AFTER = os.environ.get("TEXT_2_SHORTS_STOP_AFTER")   # do not execute clips after this one
 
@@ -57,6 +58,7 @@ def _as_section(method_name, method):
             return None
         self._clip = section
         self.next_section(section, skip_animations=bool(_TARGET) and section < _TARGET)
+        self._subtitles(section)
         return method(self, *args, **kwargs)
 
     return run
@@ -76,8 +78,46 @@ class {cls}(_Generated):
         """What the scene puts on screen (never the template's backdrop or border)."""
         return [mobject for mobject in self.mobjects if mobject not in self._backdrop]
 
+    def _subtitles(self, section):
+        """The clip's spoken words at the bottom, one screenful at a time, in the template's subtitle style."""
+        if getattr(self, "_subtitle", None) is not None:
+            self.remove(self._subtitle)
+        words = (_SUBTITLES or dict()).get(section)
+        if not (_LOOK and words and _LOOK["subtitles"]["on"]):
+            self._subtitle = None
+            return
+        style, start, shown = _LOOK["subtitles"]["style"], self.renderer.time, [None]
+        pages, page = [], []
+        # ponytail: one line per screenful: two lines overflow the template's reserved band (2-line top y -2.83 vs band
+        # top -2.88 with the border inset), onto content placed at the safe-area bottom; restore max_lines when
+        # position.reserve accounts for the border inset
+        for index in range(len(words)):
+            if page and len(" ".join(words[i][0] for i in page + [index])) > style["max_chars_per_line"]:
+                pages.append(page)
+                page = []
+            page.append(index)
+        pages.append(page)
+
+        def follow(group):
+            if self.renderer.time - start > words[-1][1] + 1.0:  # a second after the last word: clear, the scene's
+                if shown[0] != "cleared":                       # end hold and hand-off stay empty
+                    shown[0] = "cleared"
+                    group.become(VGroup())
+                return
+            current = sum(1 for _, at in words if at <= self.renderer.time - start) - 1
+            page = next((page for page in pages if current <= page[-1]), pages[-1])
+            if (page[0], current) != shown[0]:
+                shown[0] = (page[0], current)
+                group.become(look_renderer.subtitle(_LOOK, [words[i][0] for i in page], current - page[0]))
+
+        self._subtitle = VGroup()
+        follow(self._subtitle)
+        self._subtitle.add_updater(follow)
+        self._backdrop.append(self._subtitle)  # not the scene's content: no layout checks, never faded by the scene
+        self.add(self._subtitle)
+
     def beat(self, number):
-        """Optional: mark where beat <number> of the current clip starts, for the sync report."""
+        """Required for every planned beat: mark where beat <number> of the current clip starts to show (sync report)."""
         self.beat_log.append([self._clip, number, round(float(self.renderer.time), 3)])
 
 
