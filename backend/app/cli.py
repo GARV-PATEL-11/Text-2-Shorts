@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -35,7 +36,7 @@ from app.config import DEFAULT_TTS, REPORTS_DIRECTORY, RUNS_DIRECTORY
 from app.utilities import cli_quote
 from app.workflow import visual_director
 from app.workflow.mistakes import write_report
-from app.workflow.run_workspace import resolve_run_path
+from app.workflow.run_workspace import find_run_directory, resolve_run_path
 from app.workflow.scene_code import prepare_scene
 from app.workflow.templates import choose_template, starter_templates
 
@@ -115,8 +116,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     arguments = build_parser().parse_args()
-    if getattr(arguments, "run", None):
-        arguments.run = str(Path(arguments.run).resolve())
+    if getattr(arguments, "run", None):  # a folder inside a run means the run (F69: `voice .` from scenes/s01)
+        arguments.run = str(find_run_directory(arguments.run) or Path(arguments.run).resolve())
     if arguments.subcommand == "serve":
         faraday_logging.configure("backend")
     elif arguments.subcommand != "hook":  # the hook finds its run itself; stderr would reach Claude's context
@@ -126,6 +127,8 @@ def main() -> None:
     log.info("text-2-shorts %s", " ".join(sys.argv[1:])[:500])
     try:
         arguments.handler(arguments)
+    except BrokenPipeError:  # `| head` stopped reading: not a failure (F34, F72)
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # so the exit flush doesn't raise again
     except SystemExit as stopped:
         if stopped.code not in (None, 0):
             log.warning("%s stopped: %s", arguments.subcommand, str(stopped.code)[:2000])

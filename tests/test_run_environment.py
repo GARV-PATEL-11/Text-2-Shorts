@@ -614,3 +614,15 @@ def test_the_jail_self_check_passes_here_and_reports_a_broken_jail(monkeypatch):
     assert sandbox.jail_self_check() is None
     monkeypatch.setattr(sandbox, "build_jail_command", lambda run, command: ["sh", "-c", "echo broken >&2; exit 1"])
     assert sandbox.jail_self_check() == "broken"
+
+
+def test_a_command_given_a_folder_inside_a_run_acts_on_the_run(tmp_path):  # F69: `.` from scenes/s01 broke voice
+    import subprocess
+    import sys
+
+    run = tmp_path / "run"
+    (run / "scenes" / "s01").mkdir(parents=True)
+    (run / "brief.json").write_text("{}")
+    cli = [sys.executable, "-m", "app.cli", "status", str(run / "scenes" / "s01")]
+    subprocess.run(cli, capture_output=True, text=True, cwd=RUN_ENVIRONMENT.parent)
+    assert (run / "logs" / "runtime.log").exists() and not (run / "scenes" / "s01" / "logs").exists()
