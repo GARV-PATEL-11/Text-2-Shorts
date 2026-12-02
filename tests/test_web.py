@@ -69,11 +69,14 @@ def test_signing_in_uses_the_claude_account_claude_code_is_signed_in_to(web):
     assert client.get("/api/runs").status_code == 401
 
 
-def test_signing_in_needs_only_claude_codes_account(tmp_path, monkeypatch):
+def test_signing_in_needs_the_token_serve_opened(tmp_path, monkeypatch):  # F1 (H6): no other local program
     monkeypatch.setattr(auth, "claude_code_account", lambda: ACCOUNT)
-    with TestClient(create_app(tmp_path / "runs"), base_url=BASE) as client:
-        signed = client.post("/api/session", headers=ORIGIN)
-        assert signed.status_code == 200 and signed.json()["account"]["email"] == ACCOUNT.email
+    with TestClient(create_app(tmp_path / "runs", sign_in_token="s3cret"), base_url=BASE) as client:
+        assert client.post("/api/session", headers=ORIGIN).status_code == 403  # `curl -X POST`: refused
+        wrong = client.post("/api/session", headers={**ORIGIN, "X-Faraday-Token": "guess"})
+        assert wrong.status_code == 403
+        right = client.post("/api/session", headers={**ORIGIN, "X-Faraday-Token": "s3cret"})
+        assert right.status_code == 200 and right.json()["account"]["email"] == ACCOUNT.email
         assert client.get("/api/runs").status_code == 200
 
 

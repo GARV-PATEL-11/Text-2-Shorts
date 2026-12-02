@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import secrets
+import threading
+import webbrowser
+
 import uvicorn
 
 from app.utilities import cli_quote
@@ -9,7 +13,10 @@ from app.web.app import create_app
 
 
 def handle_serve_command(arguments) -> None:
+    token = secrets.token_urlsafe(18)  # only whoever runs serve can sign in (F1/H6); valid until serve stops
+    link = f"http://127.0.0.1:{arguments.port}/#/signin?token={token}"
     print(cli_quote("serve") + "\n")
-    print(f"Text-2-Shorts: http://127.0.0.1:{arguments.port}/")
-    print("  sign in with Claude Code's account on this computer (Ctrl+C to stop)")
-    uvicorn.run(create_app(), host="127.0.0.1", port=arguments.port, log_level="warning")
+    print(f"Text-2-Shorts: {link}")
+    print("  opening it in your browser; sign in there with Claude Code's account (Ctrl+C to stop)")
+    threading.Timer(1.5, webbrowser.open, [link]).start()  # once uvicorn is listening
+    uvicorn.run(create_app(sign_in_token=token), host="127.0.0.1", port=arguments.port, log_level="warning")

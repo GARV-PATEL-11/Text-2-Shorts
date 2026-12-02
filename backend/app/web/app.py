@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import secrets
 import shutil
 import subprocess
 import time
@@ -141,8 +142,10 @@ def kept_only_if_set_up(folder: Path):
         raise ApiProblem(500, "The run could not be set up, so nothing was kept. Try again.") from error
 
 
-def create_app(runs_directory: Path = RUNS_DIRECTORY) -> FastAPI:
-    """The website and its API. Signing in uses the Claude account Claude Code is signed in to on this computer."""
+def create_app(runs_directory: Path = RUNS_DIRECTORY, sign_in_token: str | None = None) -> FastAPI:
+    """The website and its API. Signing in uses the Claude account Claude Code is signed in to on this computer; with
+    `sign_in_token` (the one `serve` opens the browser with) it also needs that token, so another program or user on
+    this machine cannot open a session on the owner's Claude account (F1/H6)."""
     app = FastAPI(title="Text-2-Shorts", docs_url=None, redoc_url=None, openapi_url=None)
     sessions = auth.Sessions()
     browser = faraday_logging.channel("frontend")
@@ -262,6 +265,9 @@ def create_app(runs_directory: Path = RUNS_DIRECTORY) -> FastAPI:
 
     @app.post("/api/session", response_model=SessionView)
     def sign_in(request: Request, response: Response) -> SessionView:
+        given = request.headers.get("X-Faraday-Token", "")
+        if sign_in_token is not None and not secrets.compare_digest(given, sign_in_token):
+            raise ApiProblem(403, "Sign In From the Link Faraday Opened. It's Also Printed Where `text-2-shorts serve` Runs.")
         account = auth.claude_code_account()
         if account is None:
             raise ApiProblem(

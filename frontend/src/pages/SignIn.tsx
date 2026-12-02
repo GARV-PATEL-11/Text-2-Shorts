@@ -13,7 +13,25 @@ import { useAction } from "../hooks/useAction";
 import { ApiError, load, send } from "../services/http";
 import type { SessionView } from "../types/api";
 
+const TOKEN = "faraday.sign-in-token";
+
+/** The token in the link `text-2-shorts serve` opened (#/signin?token=…), kept for this tab and taken off the
+ * address bar: only whoever started serve can sign in, not any program on this computer. */
+function signInToken(): string {
+  const fromLink = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("token");
+  try {
+    if (fromLink) {
+      sessionStorage.setItem(TOKEN, fromLink);
+      window.history.replaceState(null, "", "#/signin");
+    }
+    return sessionStorage.getItem(TOKEN) ?? fromLink ?? "";
+  } catch {
+    return fromLink ?? "";
+  }
+}
+
 export function SignInPage() {
+  const [token] = useState(signInToken);
   const { signIn } = useSession();
   const [codeSignedIn, setCodeSignedIn] = useState(true);
   const [down, setDown] = useState<string | null>(null);  // the server did not answer: not the same as "Claude Code is not signed in"
@@ -34,7 +52,8 @@ export function SignInPage() {
   const proceed = () =>
     run(checking, async () => {
       setDown(null);
-      const signed = await send<SessionView>("/api/session", null, "POST").catch((error) => {
+      const signed = await send<SessionView>("/api/session", null, "POST", { "X-Faraday-Token": token }).catch((error) => {
+        if (error instanceof ApiError && error.status === 403) throw error;  // no or old link: its message says so
         if (error instanceof ApiError && error.status === 0) setDown(error.message);
         else setCodeSignedIn(false);
         throw error;
