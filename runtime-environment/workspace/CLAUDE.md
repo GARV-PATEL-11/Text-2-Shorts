@@ -9,7 +9,7 @@ see your files and you cannot change theirs.
   do it, then ask again. Scenes are built one after another, then approved together (CP3); each scene is one Python file.
 - Stages, in order: template (template.json, chosen by the user on the website; template checkpoint) →
   requirements (brief.json, topics.md, content.md; requirements checkpoint) → outline (outline.json, CP0) → complete script (script.json, CP1; one
-  script-critic round per change the user asks for) → scene visual + audio plans (scenes/sNN/plan.json with SSML,
+  script-critic round each time the user sends it back with changes) → scene visual + audio plans (scenes/sNN/plan.json with SSML,
   plan-critic ≤ 3 scored rounds, CP2) → per scene: its scene_code.py (scene-builder), 480p preview + sync
   report, audio-refactorer, video-critic ≤ 3 scored rounds with changes.json (CP3) → final 1440p120 (CP4). Optional
   after that: the user reshuffles the look on the website (no Claude); then only re-render previews (CP3) and the final.

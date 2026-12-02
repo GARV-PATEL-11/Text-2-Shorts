@@ -59,7 +59,7 @@ def validate_critique(run: Path, scene_id: str, kind: str) -> list[str]:
     errors = []
     if kind == "script" and len(critique.rounds) > (requested := script_changes_requested(run)):
         errors.append(
-            f"{name} has {len(critique.rounds)} rounds: one critique round per change request raised at CP1 "
+            f"{name} has {len(critique.rounds)} rounds: one critique round per return to CP1 with changes "
             f"({requested} so far)"
         )
     elif kind != "script" and len(critique.rounds) > MAX_CRITIQUE_ROUNDS:
@@ -96,12 +96,19 @@ def validate_critique(run: Path, scene_id: str, kind: str) -> list[str]:
 
 
 def script_changes_requested(run: Path) -> int:
-    """How many times the user asked for changes at CP1: each buys exactly one script critique iteration."""
-    return sum(d.checkpoint == "script" and d.decision == "changes_requested" for d in load_decisions(run))
+    """How many times the user sent the script back at CP1: each return buys exactly one script critique iteration,
+    however many requests it carried (F25). Requests on the same script version are one return; older rows without
+    a version count one each."""
+    returns = [
+        d.fingerprint or f"row {number}"
+        for number, d in enumerate(load_decisions(run))
+        if d.checkpoint == "script" and d.decision == "changes_requested"
+    ]
+    return len(set(returns))
 
 
 def script_critique_problems(run: Path) -> list[str]:
-    """The script is critiqued only when the user asks for modifications at CP1: one critic round per request, then
+    """The script is critiqued only when the user asks for modifications at CP1: one critic round per return, then
     the refactor applies the request and the script goes back to the user (no loop)."""
     if not (requested := script_changes_requested(run)):
         return []

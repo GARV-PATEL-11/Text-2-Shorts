@@ -637,7 +637,7 @@ def test_standing_preferences_and_the_template_shape_every_stage(tmp_path):
     assert preferences.validate_preferences(tmp_path)
 
 
-def test_one_script_critique_iteration_runs_for_each_change_request_at_cp1(tmp_path):
+def test_one_script_critique_iteration_runs_for_each_return_at_cp1(tmp_path):  # F25: not one per request
     write_brief(tmp_path, objectives=["understand the topic"])
     approved_outline(tmp_path, (30, 30))
     script = make_script(30, 30)
@@ -646,6 +646,7 @@ def test_one_script_critique_iteration_runs_for_each_change_request_at_cp1(tmp_p
     assert driver.next_actions(tmp_path).actions[0].do == "ask_user"  # no critique unless asked: CP1 now
 
     feedback(tmp_path, "s02", "wording", "shorter sentences", checkpoint="script")
+    feedback(tmp_path, "s01", "accuracy", "say amplitude, not volume", checkpoint="script")  # same reply, same script
     batch = driver.next_actions(tmp_path)  # critique first, then the refactor (PRD §7)
     assert (batch.actions[0].agent, batch.actions[0].target) == ("script-critic", "script")
     with pytest.raises(SystemExit, match="script_critique"):
@@ -654,14 +655,15 @@ def test_one_script_critique_iteration_runs_for_each_change_request_at_cp1(tmp_p
     action = driver.next_actions(tmp_path).actions[0]
     assert (action.agent, action.target) == ("script-writer", "script") and "r001" in action.what  # refactor
     assert action.what.index("script_critique.json") < action.what.index("resolve")  # fix first, resolve last
-    workflow_commands.handle_resolve_command(
-        argparse.Namespace(run=str(tmp_path), id="r001", status="applied", note="")
-    )
+    for request in ("r001", "r002"):  # both requests in one refactor, after ONE critique round
+        workflow_commands.handle_resolve_command(
+            argparse.Namespace(run=str(tmp_path), id=request, status="applied", note="")
+        )
     approve(tmp_path, "script")  # one iteration only, then the user decides
 
     write_critique(tmp_path, "script", "script", "revise", "revise")
     assert any(
-        "one critique round per change request" in e for e in critiques.validate_critique(tmp_path, "script", "script")
+        "one critique round per return to CP1" in e for e in critiques.validate_critique(tmp_path, "script", "script")
     )
 
 

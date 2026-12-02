@@ -75,7 +75,10 @@ def record_change_request(
     """A validated change request; raised at a checkpoint, it is also the decision "changes requested" there."""
     request = add_request(run, target, kind, text, checkpoint)
     if checkpoint:
-        record_decision(run, checkpoint, "changes_requested", text, [request.id])
+        from app.workflow.fingerprints import STAGE_FINGERPRINTS  # here: fingerprints imports this module
+
+        version = STAGE_FINGERPRINTS[checkpoint](run) if checkpoint in STAGE_FINGERPRINTS else None
+        record_decision(run, checkpoint, "changes_requested", text, [request.id], fingerprint=version)
     return request
 
 

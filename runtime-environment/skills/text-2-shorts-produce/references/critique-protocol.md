@@ -25,8 +25,8 @@ your own rubric; the letter must match the issue's `tier`.
   `preferences.json`, `score ≥ quality_threshold`. Otherwise `"revise"`.
 - Good and great issues are suggestions: recorded in the round, never a reason for a refactor on their own.
 - Rounds: plans and videos have at most 3 rounds per scene. After round 3 below the threshold, the scene
-  **REQUIRES ATTENTION** and its open issues go to the user. The script gets exactly one round per change request
-  the user raised at CP1.
+  **REQUIRES ATTENTION** and its open issues go to the user. The script gets exactly one round each time the user sends
+  it back at CP1, however many requests that reply carries.
 
 ## 3. Writing an issue (what a refactorer needs, nothing more)
 
