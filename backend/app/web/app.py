@@ -165,10 +165,15 @@ def create_app(runs_directory: Path = RUNS_DIRECTORY, sign_in_token: str | None 
         except Exception:
             log.exception("%s %s failed", request.method, request.url.path)
             raise
-        quiet = request.url.path.startswith(QUIET) and response.status_code < 400
-        level = logging.ERROR if response.status_code >= 500 else logging.DEBUG if quiet else logging.INFO
-        log.log(level, "%s %s → %s (%.0f ms)", request.method, request.url.path, response.status_code,
-                (time.perf_counter() - started) * 1000)  # fmt: skip
+        ms = (time.perf_counter() - started) * 1000
+        quiet = response.status_code < 400 and (request.method == "GET" or request.url.path.startswith(QUIET))
+        level = (  # successful polls were 94% of the log (F60); a slow one is the signal worth keeping (F56/F57)
+            logging.ERROR if response.status_code >= 500
+            else logging.WARNING if ms > 1000
+            else logging.DEBUG if quiet
+            else logging.INFO
+        )  # fmt: skip
+        log.log(level, "%s %s → %s (%.0f ms)", request.method, request.url.path, response.status_code, ms)
         return response
 
     # ── protections ────────────────────────────────────────────────────────────────────────────────────────
