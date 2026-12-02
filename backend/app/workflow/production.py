@@ -157,7 +157,7 @@ def sync_report(run: Path, plan: ScenePlan, video_seconds: dict[str, float]) -> 
     probe = load_gate_result(scene_directory / "work" / "checks" / "probe.json")
     changes_path = scene_directory / "work" / "CHANGES.md"
     changes = changes_path.read_text().strip() if changes_path.exists() else ""
-    clips, problems, unchecked = [], [], []
+    clips, problems, unchecked, unmarked = [], [], [], []
     for clip in plan.clips:
         shown = probe.beats.get(f"clip_{clip.index:02d}", {}) if probe else {}
         audio = audio_index.get(clip.clip_id)
@@ -171,6 +171,8 @@ def sync_report(run: Path, plan: ScenePlan, video_seconds: dict[str, float]) -> 
             shown_at = shown.get(str(number))
             offset = None if spoken_at is None or shown_at is None else round(shown_at - spoken_at, 2)
             beats.append(SyncBeat(beat=number, plan=beat, spoken_at=spoken_at, shown_at=shown_at, offset=offset))
+            if spoken_at is not None and shown_at is None:  # the builder can fix this; a voice without timings can't
+                unmarked.append(f"{clip.clip_id} beat {number}: never marked with self.beat({number}), so not measured")
             if offset is not None and abs(offset) > SYNC_TOLERANCE_SECONDS:
                 when = "after" if offset > 0 else "before"
                 problems.append(f"{clip.clip_id} beat {number}: shown {abs(offset):.2f}s {when} the voice says it")
@@ -198,8 +200,8 @@ def sync_report(run: Path, plan: ScenePlan, video_seconds: dict[str, float]) -> 
         tolerance=SYNC_TOLERANCE_SECONDS,
         clips=clips,
         problems=problems,
-        unchecked=unchecked,
-        in_sync=not problems,
+        unchecked=unchecked + unmarked,
+        in_sync=not problems and not unmarked,  # a beat its code never marked is not "in sync" (F45b)
     )
 
 

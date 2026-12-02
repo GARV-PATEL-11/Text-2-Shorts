@@ -387,6 +387,13 @@ def test_the_sync_report_compares_when_each_phrase_is_spoken_with_when_its_beat_
     assert "circle starts later" in report.clips[0].changes
     assert any("s01c01 beat 2" in problem for problem in report.problems)
 
+    write_json_file(  # F45b: beat 2 shown on time but never marked → not measured, so not in sync
+        tmp_path / "scenes" / "s01" / "work" / "checks" / "probe.json", {"ok": True, "beats": {"clip_01": {"1": 0.3}}}
+    )
+    unmarked = production.sync_report(tmp_path, ScenePlan.model_validate(plan), {"s01c01": 4.1})
+    assert unmarked.problems == [] and unmarked.in_sync is False
+    assert any("s01c01 beat 2" in note for note in unmarked.unchecked)
+
 
 def test_planners_and_critics_can_look_up_manim_names(capsys):
     workflow_commands.handle_doc_command(argparse.Namespace(names="Axes.plot,Axes.get_graph", topics=""))
