@@ -647,3 +647,16 @@ def test_a_failed_call_is_logged(tmp_path):  # F73: `task . s01` and `accept` fa
               "tool_input": {"command": "text-2-shorts accept . s01"}, "error": "bwrap: No permissions"})  # fmt: skip
     row = json.loads((run / "log.jsonl").read_text().splitlines()[-1])
     assert "FAILED: bwrap: No permissions" in row["shown"] and "accept" in row["shown"]
+
+
+def test_reading_an_invalid_file_is_not_a_new_mistake(tmp_path):  # F24/F74: one problem became 3 mistake rows
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "brief.json").write_text("{}")
+    (run / "script.json").write_text("{}")  # invalid
+    read = run_hook({"hook_event_name": "PostToolUse", "cwd": str(run), "tool_name": "Read",
+                     "tool_input": {"file_path": str(run / "script.json")}})  # fmt: skip
+    assert read.returncode == 0 and not (run / "mistakes.jsonl").exists()
+    written = run_hook({"hook_event_name": "PostToolUse", "cwd": str(run), "tool_name": "Write",
+                        "tool_input": {"file_path": str(run / "script.json")}})  # fmt: skip
+    assert written.returncode == 2 and (run / "mistakes.jsonl").exists()
