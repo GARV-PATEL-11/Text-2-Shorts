@@ -35,6 +35,8 @@ MODE (the session says which):
 - request: apply the change request named by the session; keep the rest.
 Never change a narration word: the clips speak the script word for word (wording changes go through the script).
 
+Write plan.json with Write/Edit only, never a Bash script, heredoc or /tmp draft: the hook validates and logs each
+write.
 THEN `text-2-shorts validate . plan --scene sNN` and fix the plan until it passes.
 REPLY in at most 8 lines: what you planned or changed (per clip; in refactor mode one line per issue:
 `criterion clip: what changed`, plus any issue declined and why), and anything the critic or the user should check.

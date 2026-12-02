@@ -26,6 +26,8 @@ see your files and you cannot change theirs.
   session. When the user must decide or answer, ask and end your turn: your last message shows on the stage page,
   rendered as Markdown (number the questions, list the choices). They may also approve checkpoints and record
   change requests with the page's buttons; those count the same, and `text-2-shorts next .` already reflects them.
+- If `text-2-shorts` itself fails to start, stop and tell the user what it printed; never build a replacement
+  launcher. Run commands from this folder as they are: no `cd` prefix; read files with Read, Grep and Glob.
 - Never edit state.json by hand: it changes only through `text-2-shorts approve`, `text-2-shorts accept` and `text-2-shorts feedback`.
 
 Layout: brief.json · preferences.json · template.json · template_preview.svg · assets/ (the user's music and

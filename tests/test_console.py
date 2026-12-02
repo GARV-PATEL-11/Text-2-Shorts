@@ -588,3 +588,16 @@ def test_spend_counts_each_sessions_cumulative_cost_once(tmp_path):  # F27: was 
     reader = console.EventReader(tmp_path)  # the next turn starts from what s1 had cost so far
     turn_cost = reader.summary(result("s1", 1.9)).stats.cost_usd
     assert abs(turn_cost - 0.7) < 1e-9  # what this turn cost, not the session's running total
+
+
+def test_cd_into_the_run_before_an_allowed_command_needs_no_prompt(tmp_path):  # F51: 11+ prompts timed out
+    run = tmp_path / "run"
+    (run / "scenes").mkdir(parents=True)
+    allowed = lambda command: console_permissions.settings_allow({"command": command}, run)
+    assert allowed(f'cd "{run}" && ffprobe -v 0 scenes/s01/preview.mp4')
+    assert allowed("cd scenes && text-2-shorts status .") and allowed(f"cd {run} && head -5 sync.json")
+    assert not allowed("cd /etc && ffprobe x")  # outside the run
+    assert not allowed(f"cd {run} && rm -rf scenes")  # not on the run's allow-list
+    assert not allowed(f"cd {run} && ffprobe x && rm y")  # still compound after the cd
+    assert not allowed(f"cd {run} && env ffprobe x")  # a wrapper runs whatever follows
+    assert not allowed("ffprobe x")  # a bare command is Claude Code's own allow-list's business

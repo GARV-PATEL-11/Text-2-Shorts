@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 
 from schemas.api import ConsoleEntry
 
-from app.config import REPOSITORY_ROOT
+from app.config import REPOSITORY_ROOT, RUN_ENVIRONMENT
 from app.utilities import now_text
 from app.web import console
 
@@ -136,6 +136,24 @@ def allows(rule: str, tool: str, tool_input: dict, run: Path) -> bool:
     return rule == tool
 
 
+CD_THEN = re.compile(r"cd\s+(\"[^\"]+\"|'[^']+'|\S+)\s*&&\s*(.+)", re.S)
+
+
+def settings_allow(tool_input: dict, run: Path) -> bool:
+    """`cd <somewhere in the run> && <command>` where the command alone is on the run's own allow-list (settings.json
+    `Bash(prefix:*)`). Agents prefix `cd` out of habit, which keeps Claude Code's allow-list from matching, and each
+    such call became a prompt that timed out while the user was away (F51). A bare command is Claude Code's to match."""
+    found = CD_THEN.fullmatch(str(tool_input.get("command", "")).strip())
+    if not found or not inside(run / shlex.split(found[1])[0], run):
+        return False
+    words = command_words(found[2])
+    if not words or is_wrapper(words[0]):
+        return False
+    rules = json.loads((RUN_ENVIRONMENT / "settings.json").read_text())["permissions"]["allow"]
+    prefixes = [rule[5:-3].split() for rule in rules if rule.startswith("Bash(") and rule.endswith(":*)")]
+    return any(words[: len(prefix)] == prefix for prefix in prefixes)
+
+
 def describe(tool: str, tool_input: dict) -> str:
     if tool == "Bash":
         return f"Run a shell command: `{tool_input.get('command', '')}`"
@@ -208,7 +226,9 @@ def ask(turn: console.Turn, ident, tool: str, tool_input: dict, tool_use_id: str
         return verdict(
             ident, "deny", message="The user sees this in the Faraday console and answers in their next message."
         )
-    if any(allows(rule, tool, tool_input, turn.run) for rule in allowed(turn.run)):
+    if any(allows(rule, tool, tool_input, turn.run) for rule in allowed(turn.run)) or (
+        tool == "Bash" and settings_allow(tool_input, turn.run)
+    ):
         return verdict(ident, "allow", updatedInput=tool_input)
     rule = rule_for(tool, tool_input, turn.run)
     with LOCK:

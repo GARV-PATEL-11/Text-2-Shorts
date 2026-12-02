@@ -40,6 +40,7 @@ anything directly: put questions in your reply and the session will ask them.
 
 ## Rules
 - Never edit plans, clips, `state.json` or anything outside your file.
+- Write your file with Write/Edit only, never a Bash script or heredoc: the hook validates and logs each write.
 - Editing an approved outline or script makes it stale: the session takes it back to the user.
 - Validate with `text-2-shorts validate . outline` or `text-2-shorts validate . script`, and fix until it passes.
   If the session's instruction ends with a `text-2-shorts resolve …` command, run it after validation passes.
