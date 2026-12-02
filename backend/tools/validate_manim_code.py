@@ -81,7 +81,8 @@ REMOVED_APIS = {
     "TypstMath": "MathTex(...) (Typst needs Manim 0.21+)",
 }
 PYTHON_BUILTIN_METHODS = set(dir(list)) | set(dir(dict)) | set(dir(str)) | {"astype", "tolist", "reshape"}
-PROJECT_SCENE_METHODS = {"beat", "content"}  # scene_harness.py: self.beat(n) marks beat n; self.content() lists content
+PROJECT_SCENE_METHODS = {"beat", "content", "zone", "place", "fit", "text", "math", "title", "caption", "label", "flow",
+                         "axes", "derivation", "bridge"}  # + the layout helpers (look_renderer via scene_harness)  # scene_harness.py: self.beat(n) marks beat n; self.content() lists content
 
 
 def load_index(path: Path) -> dict:

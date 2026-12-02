@@ -361,6 +361,136 @@ def subtitle(look: dict, words: list[str], current: int) -> M.VGroup:
     return group.move_to([x, y, 0]).set_z_index(SUBTITLE_Z)
 
 
+# ── layout helpers: scene code places things by zone (the scene harness exposes these as self.zone, self.place …) ──
+# Zones, sizes and spacing come from look["layout"] (video_settings.layout), so a helper never hard-codes a position.
+def zone(look: dict, name: str) -> list[float]:
+    """The zone's box [x0, y0, x1, y1] in Manim units."""
+    zones = look["layout"]["zones"]
+    if name not in zones:
+        raise KeyError(f"unknown zone {name!r}; zones: {', '.join(zones)}")
+    return zones[name]
+
+
+def fit(mobject: M.Mobject, box: list[float], buff: float = 0.0) -> M.Mobject:
+    """Shrink the mobject (never grow it) to fit the box, then nudge it fully inside."""
+    x0, y0, x1, y1 = box
+    width, height = x1 - x0 - 2 * buff, y1 - y0 - 2 * buff
+    if mobject.width > width:
+        mobject.scale_to_fit_width(width)
+    if mobject.height > height:
+        mobject.scale_to_fit_height(height)
+    dx = max(0, x0 + buff - mobject.get_left()[0]) - max(0, mobject.get_right()[0] - (x1 - buff))
+    dy = max(0, y0 + buff - mobject.get_bottom()[1]) - max(0, mobject.get_top()[1] - (y1 - buff))
+    return mobject.shift([dx, dy, 0])
+
+
+ALIGN = {"center": (0, 0), "top": (0, 1), "bottom": (0, -1), "left": (-1, 0), "right": (1, 0)}
+
+
+def place(look: dict, mobject: M.Mobject, name: str, align: str = "center") -> M.Mobject:
+    """Fit the mobject into the zone, then put it at the zone's centre or against one of its edges."""
+    box = zone(look, name)
+    fit(mobject, box)
+    ax, ay = ALIGN[align]
+    x = (box[0] + box[2]) / 2 + ax * ((box[2] - box[0]) - mobject.width) / 2
+    y = (box[1] + box[3]) / 2 + ay * ((box[3] - box[1]) - mobject.height) / 2
+    return mobject.move_to([x, y, 0])
+
+
+def title(look: dict, words: str) -> M.Text:
+    """The scene's one title, in the TITLE zone (below the Faraday mark)."""
+    return place(look, text(look, words, "title"), "TITLE")
+
+
+def caption(look: dict, words: str, role: str = "secondary") -> M.Text:
+    """A one-line caption in the CAPTION zone (above burned-in subtitles)."""
+    return place(look, text(look, words, "caption", role), "CAPTION")
+
+
+def label(look: dict, target: M.Mobject, words: str, side=M.DOWN, role: str = "text") -> M.Text:
+    """A label next to target, in the label size, at the normal gap."""
+    return text(look, words, "label", role).next_to(target, side, buff=look["layout"]["space"]["normal"])
+
+
+def node(look: dict, words: str, role: str = "outline") -> M.VGroup:
+    """A rounded box around a label: one step of a flow."""
+    space, words_mob = look["layout"]["space"], text(look, words, "label")
+    box = M.RoundedRectangle(
+        width=words_mob.width + 2 * space["normal"], height=words_mob.height + 2 * space["normal"], corner_radius=0.12
+    ).set_stroke(colour(look["roles"][role]), space["stroke"]["normal"])
+    return M.VGroup(box.move_to(words_mob), words_mob)
+
+
+def flow(look: dict, steps: list[str], name: str = "MAIN", direction: str = "right", role: str = "outline") -> M.VGroup:
+    """Steps as nodes in reading order, equal gaps, joined by arrows; wraps to a second row (FLOW pattern limits).
+    The result has .nodes and .arrows for animating them one by one."""
+    pattern, space = look["layout"]["patterns"]["FLOW"], look["layout"]["space"]
+    per_row = pattern["nodes_per_row"]
+    if len(steps) > per_row * pattern["rows"]:
+        raise ValueError(f"a flow holds at most {per_row * pattern['rows']} steps; split it across clips")
+    nodes = [node(look, step, role) for step in steps]
+    if direction == "down":
+        group = M.VGroup(*nodes).arrange(M.DOWN, buff=space["loose"])
+    else:
+        rows = [M.VGroup(*nodes[i : i + per_row]).arrange(M.RIGHT, buff=space["loose"]) for i in range(0, len(nodes), per_row)]
+        group = M.VGroup(*rows).arrange(M.DOWN, buff=space["loose"], aligned_edge=M.LEFT)
+    place(look, group, name)
+    same_row = lambda first, second: direction == "right" and abs(first.get_y() - second.get_y()) < 1e-3
+    arrows = M.VGroup(*[
+        M.Arrow(first.get_right() if same_row(first, second) else first.get_bottom(),
+                second.get_left() if same_row(first, second) else second.get_top(),
+                buff=space["tight"], stroke_width=space["stroke"]["normal"], color=colour(look["roles"][role]))
+        for first, second in zip(nodes, nodes[1:])
+    ])  # fmt: skip
+    result = M.VGroup(group, arrows)
+    result.nodes, result.arrows = nodes, list(arrows)
+    return result
+
+
+def axes(look: dict, name: str = "MAIN_NARROW", x_range=(0, 10, 1), y_range=(0, 1, 0.5), x_label: str = "",
+         y_label: str = "", numbers: bool = False) -> tuple[M.Axes, M.VGroup]:  # fmt: skip
+    """Axes sized to the zone, in the outline colour, with labels in the label size. Returns (axes, labels)."""
+    box, space = zone(look, name), look["layout"]["space"]
+    label_room = look["sizes"]["label"] * 0.0135 + space["normal"]
+    axes_mob = M.Axes(
+        x_range=list(x_range), y_range=list(y_range),
+        x_length=box[2] - box[0] - 2 * label_room, y_length=box[3] - box[1] - 2 * label_room, tips=False,
+        axis_config={"color": colour(look["roles"]["outline"]), "stroke_width": space["stroke"]["normal"],
+                     "include_numbers": numbers, "font_size": look["sizes"]["label"]},
+    ).move_to([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 0])  # fmt: skip
+    labels = M.VGroup()
+    if x_label:
+        labels.add(label(look, axes_mob.x_axis, x_label, M.DOWN))
+    if y_label:
+        labels.add(label(look, axes_mob.y_axis, y_label, M.LEFT).rotate(M.PI / 2))
+    fit(M.VGroup(axes_mob, labels), box)
+    return axes_mob, labels
+
+
+def derivation(look: dict, lines: list[str], name: str = "SIDE") -> M.VGroup:
+    """Up to the DERIVATION pattern's number of lines, one under the other, aligned on their first '='."""
+    most = look["layout"]["patterns"]["DERIVATION"]["lines"]
+    if len(lines) > most:
+        raise ValueError(f"at most {most} lines of a derivation on screen; fade or move older lines first")
+    rows = [maths(look, *(line.split("=", 1)[0], "=", line.split("=", 1)[1]) if "=" in line else (line,)) for line in lines]
+    group = M.VGroup(*rows).arrange(M.DOWN, buff=look["layout"]["space"]["normal"], aligned_edge=M.LEFT)
+    anchors = [row[1].get_x() for row in rows if len(row) == 3]
+    for row in rows:  # every '=' under the first one
+        if len(row) == 3 and anchors:
+            row.shift([anchors[0] - row[1].get_x(), 0, 0])
+    return place(look, group, name)
+
+
+def bridge(look: dict, covered: str, upcoming: str) -> M.VGroup:
+    """The card that opens a scene: what was just explored → what comes now (BRIDGE pattern)."""
+    space = look["layout"]["space"]
+    done = node(look, covered, "dim")
+    now = node(look, upcoming, "focus")
+    row = M.VGroup(done, now).arrange(M.RIGHT, buff=2 * space["loose"])
+    arrow = M.Arrow(done.get_right(), now.get_left(), buff=space["tight"], color=colour(look["roles"]["secondary"]))
+    return place(look, M.VGroup(row, arrow), "MAIN")
+
+
 def luminance(hex_colour: str) -> float:
     channels = [int(hex_colour.lstrip("#")[i : i + 2], 16) / 255 for i in (0, 2, 4)]
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]

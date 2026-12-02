@@ -70,3 +70,95 @@ def test_the_brief_gives_the_whole_safe_area_and_the_zones():
     plan = vs.layout(vs.resolve(vs.starter("obsidian")))
     assert f"y {plan['safe']['y_min']} to {plan['safe']['y_max']}" in brief  # the bottom edge was missing (F49)
     assert all(f"{name} {box}" in brief for name, box in plan["zones"].items())
+
+
+# ── the helpers scene code uses (look_renderer, exposed by the scene harness as self.zone, self.place, …) ──────
+def drawn_look(**chosen):
+    from templates import look_renderer
+
+    look_renderer.register_fonts()
+    template = vs.starter("obsidian")
+    template["elements"].update({"subtitles": "on", **chosen})
+    return vs.drawing(template)
+
+
+def inside(mobject, box, slack=1e-3):
+    return (box[0] - slack <= mobject.get_left()[0] and mobject.get_right()[0] <= box[2] + slack
+            and box[1] - slack <= mobject.get_bottom()[1] and mobject.get_top()[1] <= box[3] + slack)  # fmt: skip
+
+
+def test_every_helper_puts_its_result_inside_its_zone():
+    from templates import look_renderer as lr
+
+    look = drawn_look()
+    zones = look["layout"]["zones"]
+    assert inside(lr.title(look, "How the Fourier Transform Splits a Sound into Pure Tones"), zones["TITLE"])
+    assert inside(lr.caption(look, "Each tall spike is a strong pure tone"), zones["CAPTION"])
+    flow = lr.flow(look, ["Signal", "Multiply", "Add up", "Score", "Plot", "Spectrum"])
+    assert inside(flow, zones["MAIN"]) and len(flow.nodes) == 6 and len(flow.arrows) == 5
+    boxes = [(n.get_left()[0], n.get_bottom()[1], n.get_right()[0], n.get_top()[1]) for n in flow.nodes]
+    assert all(apart(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:])  # no node on another
+    axes, labels = lr.axes(look, "MAIN_NARROW", (0, 10, 1), (0, 1, 0.5), "frequency (Hz)", "strength")
+    assert inside(lr.M.VGroup(axes, labels), zones["MAIN_NARROW"])
+    derivation = lr.derivation(look, ["s(f) = \\int x(t) e^{-2\\pi i f t} dt", "s(3) = 1.0", "s(7) \\approx 0"])
+    assert inside(derivation, zones["SIDE"])
+    equals = [row[1].get_x() for row in derivation[0:1]] + [row[1].get_x() for row in derivation[1:] if len(row) == 3]
+    assert max(equals) - min(equals) < 1e-3  # every '=' lines up
+    assert inside(lr.bridge(look, "Adding waves", "Finding the frequencies"), zones["MAIN"])
+    big = lr.M.Square(side_length=20)
+    assert inside(lr.place(look, big, "LEFT"), zones["LEFT"])  # shrinks to fit
+
+
+def test_helpers_refuse_what_the_patterns_do_not_allow():
+    import pytest
+    from templates import look_renderer as lr
+
+    look = drawn_look()
+    with pytest.raises(ValueError, match="at most 8"):
+        lr.flow(look, [f"step {n}" for n in range(9)])
+    with pytest.raises(ValueError, match="at most 4"):
+        lr.derivation(look, ["a = b"] * 5)
+    with pytest.raises(KeyError, match="unknown zone"):
+        lr.zone(look, "TOP_STRIP")  # the old prompt-only names are gone
+
+
+def test_scene_code_lays_out_with_the_harness_helpers_and_the_probe_finds_nothing(tmp_path):
+    """End to end: a scene placing everything by zone renders through the harness and passes the layout probe."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[1] / "backend"
+    runtime = Path(os.environ["TEXT_2_SHORTS_RUNTIME_TEMPLATE"])
+    for name in ("look_renderer.py", "faraday-logo.svg"):  # what install_template copies there
+        shutil.copy(backend / "templates" / name, runtime / name)
+    scene = tmp_path / "s01"
+    scene.mkdir()
+    (scene / "scene_code.py").write_text(
+        "from manim import *\n"
+        "class Scene01(Scene):\n"
+        "    def construct(self):\n"
+        "        self._clip_1()\n"
+        "    def _clip_1(self):\n"
+        "        title = self.title('Why every sound is a pile of waves')\n"
+        "        steps = self.flow(['Signal', 'Multiply', 'Add up', 'Score', 'Spectrum'])\n"
+        "        note = self.caption('Each frequency gets one score')\n"
+        "        self.play(Write(title))\n"
+        "        self.play(LaggedStart(*[FadeIn(n) for n in steps.nodes], lag_ratio=0.3))\n"
+        "        self.play(*[GrowArrow(a) for a in steps.arrows])\n"
+        "        self.add(note)\n"
+        "        self.wait(0.5)\n"
+    )
+    harness = backend / "tools" / "scene_harness.py"
+    subprocess.run([sys.executable, str(harness), "compose", str(scene), "--scene-id", "s01"], check=True)
+    look = drawn_look()
+    result = subprocess.run(
+        [sys.executable, str(backend / "tools" / "layout_probe.py"), "scene.py", "Scene01", "--json"],
+        cwd=scene, capture_output=True, text=True, env={**os.environ, "TEXT_2_SHORTS_LOOK": json.dumps(look)},
+    )  # fmt: skip
+    report = json.loads(result.stdout)
+    errors = [finding for finding in report["findings"] if finding["severity"] == "ERROR"]
+    assert errors == [], errors

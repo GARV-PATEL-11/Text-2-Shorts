@@ -115,6 +115,56 @@ class {cls}(_Generated):
         self._backdrop.append(self._subtitle)  # not the scene's content: no layout checks, never faded by the scene
         self.add(self._subtitle)
 
+    # ── layout helpers (look_renderer, reading video_settings.layout): place by zone, never by hand ──────────────
+    def _look(self):
+        if not _LOOK:
+            raise RuntimeError("layout helpers need the template look (TEXT_2_SHORTS_LOOK); render through ./check")
+        return _LOOK
+
+    def zone(self, name):
+        """The zone's box [x0, y0, x1, y1]: TITLE, MAIN, MAIN_NARROW, SIDE, LEFT, RIGHT, CAPTION, FULL."""
+        return look_renderer.zone(self._look(), name)
+
+    def place(self, mobject, zone, align="center"):
+        """Fit mobject into the zone (shrinking only) and put it at its centre or against an edge."""
+        return look_renderer.place(self._look(), mobject, zone, align)
+
+    def fit(self, mobject, zone):
+        return look_renderer.fit(mobject, look_renderer.zone(self._look(), zone))
+
+    def text(self, words, style="body", role="text"):
+        """Text in the template's font, size for the style and colour role (even letter spacing)."""
+        return look_renderer.text(self._look(), words, style, role)
+
+    def math(self, *tex, role="text"):
+        return look_renderer.maths(self._look(), *tex, role=role)
+
+    def title(self, words):
+        """The scene's one title, in the TITLE zone."""
+        return look_renderer.title(self._look(), words)
+
+    def caption(self, words, role="secondary"):
+        return look_renderer.caption(self._look(), words, role)
+
+    def label(self, target, words, side=DOWN, role="text"):
+        return look_renderer.label(self._look(), target, words, side, role)
+
+    def flow(self, steps, zone="MAIN", direction="right", role="outline"):
+        """Steps as boxed nodes with arrows; .nodes and .arrows to animate one by one."""
+        return look_renderer.flow(self._look(), steps, zone, direction, role)
+
+    def axes(self, zone="MAIN_NARROW", x_range=(0, 10, 1), y_range=(0, 1, 0.5), x_label="", y_label="", numbers=False):
+        """(axes, labels) sized to the zone."""
+        return look_renderer.axes(self._look(), zone, x_range, y_range, x_label, y_label, numbers)
+
+    def derivation(self, lines, zone="SIDE"):
+        """Formula lines aligned on '=' (at most the DERIVATION pattern's number)."""
+        return look_renderer.derivation(self._look(), lines, zone)
+
+    def bridge(self, covered, upcoming):
+        """The scene's opening card: what was just explored -> what comes now."""
+        return look_renderer.bridge(self._look(), covered, upcoming)
+
     def beat(self, number):
         """Required for every planned beat: mark where beat <number> of the current clip starts to show (sync report)."""
         self.beat_log.append([self._clip, number, round(float(self.renderer.time), 3)])
