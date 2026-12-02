@@ -1557,3 +1557,14 @@ def test_a_code_change_makes_the_scene_a_new_video(tmp_path):  # F70: a fix afte
     before = fingerprints.scene_video_hash(tmp_path, "s01")
     code.write_text("# patched after the critic passed it\n")
     assert fingerprints.scene_video_hash(tmp_path, "s01") != before
+
+
+def test_the_run_page_is_recomputed_only_when_its_files_change(tmp_path, monkeypatch):  # F56: polls took 1.9-3.1 s
+    from app.workflow import run_views
+
+    computed = []
+    monkeypatch.setattr(run_views, "compute_run_detail", lambda run: computed.append(run) or len(computed))
+    (tmp_path / "state.json").write_text("{}")
+    assert run_views.run_detail(tmp_path) == run_views.run_detail(tmp_path) == 1  # unchanged: computed once
+    (tmp_path / "state.json").write_text('{"name": "renamed"}')
+    assert run_views.run_detail(tmp_path) == 2

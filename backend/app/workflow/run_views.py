@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from app.workflow.driver import next_actions
 from app.workflow.ledger import load_decisions, load_state
 from app.workflow.people_wording import people_text
 from app.workflow.status import compute_statuses
+from app.web.usage import USAGE_FILE
 from app.workflow.templates import load_template
 
 log = logging.getLogger(__name__)
@@ -145,7 +147,39 @@ def awaiting_checkpoints(run: Path, statuses: dict, batch: ActionBatch) -> list[
     ]
 
 
+DETAILS: dict[Path, tuple[tuple, RunDetail]] = {}  # run → (inputs key, its page), one per run
+
+
+def inputs_key(run: Path) -> tuple:
+    """What a run page is computed from: the run's ledger, plan, critique, audio and code files, its videos, the usage
+    window, and the minute (a usage window resets by the clock). A stat each, not a parse."""
+    files = sorted(
+        [*run.glob("*.json"), *run.glob("*.jsonl"), *run.glob("*.mp4"), *run.glob("scenes/*/*.json"),
+         *run.glob("scenes/*/scene_code.py"), *run.glob("scenes/*/preview.mp4"), *run.glob("scenes/*/audio/index.json"),
+         USAGE_FILE]  # fmt: skip
+    )
+    stats = [(str(path), stat.st_mtime_ns, stat.st_size) for path in files if (stat := stat_or_none(path))]
+    return (*stats, int(time.time() // 60))
+
+
+def stat_or_none(path: Path) -> os.stat_result | None:
+    try:
+        return path.stat()
+    except OSError:
+        return None
+
+
 def run_detail(run: Path) -> RunDetail:
+    """The run page, recomputed only when one of its inputs changed: the page polls every 5 s, and on a run this size
+    a recompute took 1.9-3.1 s (F56)."""
+    key = inputs_key(run)
+    cached = DETAILS.get(run)
+    if cached is None or cached[0] != key:
+        DETAILS[run] = cached = (key, compute_run_detail(run))
+    return cached[1]
+
+
+def compute_run_detail(run: Path) -> RunDetail:
     """Everything the run page shows. A run made by an older version still shows its final video."""
     summary = run_summary(run)
     detail = RunDetail(summary=summary, final_video=media_url(run, run / "final.mp4"))
