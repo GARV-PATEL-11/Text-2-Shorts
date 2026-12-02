@@ -137,7 +137,8 @@ def critique_problems(run: Path, scene_id: str, kind: str) -> list[str]:
             return [
                 (
                     f"{scene_id}: record the refactor of iteration {missing[0]} in scenes/{scene_id}/changes.json "
-                    "(what changed, files, rendering, audio timing, sync, validation)"
+                    "(an entry with target, iteration, issue, findings, modification, files_changed, rendering_changes, "
+                    "audio_timing_changes, sync_adjustments, validation_results)"
                 )
             ]
     if last.verdict == "pass" and last.reviewed == current:
