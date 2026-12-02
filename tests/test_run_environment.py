@@ -293,6 +293,18 @@ def test_hooks_config_only_calls_real_commands():
         assert (REFERENCES_DIRECTORY / reference).exists(), reference
 
 
+def test_the_jail_never_sees_the_voice_credentials(tmp_path, monkeypatch):  # F37: voice runs on the host
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret-for-test")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIA-for-test")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/nowhere.json")
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    result = run_in_jail(tmp_path, "env | cut -d= -f1 | sort; text-2-shorts voice . 2>&1 | tail -1")
+    names = result.stdout.split()
+    assert {"AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "GOOGLE_APPLICATION_CREDENTIALS"}.isdisjoint(names)
+    assert "AWS_REGION" in names
+    assert "mcp__faraday__voice" in result.stdout  # the CLI points the session at the host-side tool
+
+
 def test_docs_have_no_stale_commands():
     root = RUN_ENVIRONMENT.parent
     docs = [

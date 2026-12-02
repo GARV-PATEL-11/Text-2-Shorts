@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from app import sandbox
@@ -255,11 +256,22 @@ def test_the_permission_endpoint_answers_only_the_running_turns_token(running_tu
     tools = client.post(
         path, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"X-Turn-Token": turn.token}
     ).json()["result"]["tools"]
-    assert [tool["name"] for tool in tools] == ["permission"]
+    assert [tool["name"] for tool in tools] == ["permission", "voice"]
     note = client.post(
         path, json={"jsonrpc": "2.0", "method": "notifications/initialized"}, headers={"X-Turn-Token": turn.token}
     )
     assert note.status_code == 202
+
+
+def test_the_voice_tool_runs_voice_on_the_host_for_the_running_turn(running_turn, monkeypatch):  # F37
+    run, client, turn = running_turn
+    calls = []
+    done = lambda argv, **_: calls.append(argv) or SimpleNamespace(returncode=0, stdout="total narration: 4.2s", stderr="")
+    monkeypatch.setattr(console_permissions.subprocess, "run", done)
+    call = {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "voice", "arguments": {}}}
+    result = client.post(f"/api/console-permission/{run.name}", json=call, headers={"X-Turn-Token": turn.token})
+    assert result.json()["result"] == {"content": [{"type": "text", "text": "total narration: 4.2s"}], "isError": False}
+    assert calls[0][1:] == ["voice", str(run)]
 
 
 def test_questions_and_plan_approval_are_never_held_by_the_permission_tool(running_turn):

@@ -16,8 +16,9 @@ export interface Draft {
   approach: string; minutes: string; audience: string; tts: string; notes: string;
 }
 export interface Action {
-  do: "write" | "subagent" | "command" | "ask_user"; what: string; agent?: string | null; target?: string | null;
+  do: "write" | "subagent" | "command" | "tool" | "ask_user"; what: string; agent?: string | null; target?: string | null;
   file?: string | null; read: string[]; before?: string | null; after?: string | null; command?: string | null;
+  tool?: string | null;
   checkpoint?: string | null; user_text?: string | null;  // ask_user: what a person reads (`what` is for Claude)
 }
 export interface ActionBatch { stage: string; parallel: boolean; actions: Action[] }

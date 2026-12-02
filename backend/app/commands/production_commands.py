@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +40,8 @@ log = logging.getLogger(__name__)
 
 def handle_voice_command(arguments) -> None:
     run = Path(arguments.run)
+    if os.environ.get("TEXT_2_SHORTS_SESSION_JAIL"):  # F37: the voice keys stay outside the jail
+        sys.exit("Voice runs on the host: call the mcp__faraday__voice tool (it runs this command for you).")
     require_approval(run, "plan")
     if load_brief(run) is None:
         sys.exit("brief.json is missing or invalid: `text-2-shorts validate . brief`")

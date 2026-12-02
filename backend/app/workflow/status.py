@@ -75,7 +75,7 @@ def next_steps(run: Path) -> list[str]:
         return steps  # no voice or clip code before the visual plans are approved
     plans = load_scene_plans(run)
     if stale := stale_audio(run, plans):
-        steps.append(f"narration audio missing or outdated for {', '.join(sorted(stale))} (text-2-shorts voice <run>)")
+        steps.append(f"narration audio missing or outdated for {', '.join(sorted(stale))} (the console's mcp__faraday__voice tool, or `text-2-shorts voice <run>` on the host)")
     for plan in plans:
         if any(clip.clip_id in stale for clip in plan.clips):
             continue

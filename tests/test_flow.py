@@ -101,7 +101,7 @@ def simulate(run, b: Behaviour, user=None):
         if not batch.actions:
             return "DONE", f"{step} steps", forced
         for a in batch.actions:
-            who = a.agent or a.command or a.do
+            who = a.agent or a.command or a.tool or a.do
             if a.do == "ask_user" and batch.stage == "1 template" and a.checkpoint is None:
                 templates.choose_template(run, "obsidian", [])
             elif a.do == "ask_user" and "failed accept" in a.what:  # the user's hint, as the driver says to record it
@@ -148,7 +148,7 @@ def simulate(run, b: Behaviour, user=None):
                 resolve_named(run, a.what)
             elif who == "plan-critic":
                 append_round(run, a.target, "plan", b.plan_critic)
-            elif who == "text-2-shorts voice .":
+            elif who == "mcp__faraday__voice":
                 for plan in load_scene_plans(run):
                     write_json_file(run / "scenes" / plan.scene_id / "audio" / "index.json", {
                         clip.clip_id: {

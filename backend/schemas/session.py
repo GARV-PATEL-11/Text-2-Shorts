@@ -10,9 +10,9 @@ from schemas.base import Strict
 
 
 class Action(Strict):
-    """One thing to do now: write a file, dispatch a subagent, run a command, or ask the user."""
+    """One thing to do now: write a file, dispatch a subagent, run a command, call a tool, or ask the user."""
 
-    do: Literal["write", "subagent", "command", "ask_user"]
+    do: Literal["write", "subagent", "command", "tool", "ask_user"]
     what: str
     agent: str | None = None
     target: str | None = None
@@ -21,6 +21,7 @@ class Action(Strict):
     before: str | None = Field(None, description="command to run before the subagent")
     after: str | None = Field(None, description="command to run after the subagent")
     command: str | None = None
+    tool: str | None = Field(None, description="tool: the tool to call, e.g. mcp__faraday__voice")
     checkpoint: str | None = Field(None, description="ask_user: the checkpoint the user decides (`approve . <it>`)")
     user_text: str | None = Field(None, description="ask_user: what the site shows the person; `what` is Claude's")
 

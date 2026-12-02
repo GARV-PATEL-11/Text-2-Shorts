@@ -68,7 +68,7 @@ def next_actions(run: Path) -> ActionBatch:
         return planned
     window, read_at = over
     step = "; ".join(
-        f"{action.agent or action.command or action.do} {action.target or ''}".strip() for action in planned.actions
+        f"{action.agent or action.command or action.tool or action.do} {action.target or ''}".strip() for action in planned.actions
     )
     return ActionBatch(
         stage=planned.stage,
@@ -421,10 +421,10 @@ def planned_batch(run: Path) -> ActionBatch:
                 "5 production",
                 [
                     {
-                        "do": "command",
-                        "command": "text-2-shorts voice .",
+                        "do": "tool",
+                        "tool": "mcp__faraday__voice",
                         "target": scene_id,
-                        "what": "narration audio from the planned SSML",
+                        "what": "narration audio from the planned SSML (voiced on the host)",
                     }
                 ],
             )
@@ -544,7 +544,7 @@ def planned_batch(run: Path) -> ActionBatch:
 def format_actions(batch: ActionBatch) -> str:
     lines = [f"stage {batch.stage}" + (" — run these in parallel:" if batch.parallel else ":")]
     for action in batch.actions:
-        who = action.agent or action.command or action.do
+        who = action.agent or action.command or action.tool or action.do
         line = f"  - [{action.do}] {who}" + (f" · {action.target}" if action.target else "")
         line += f" — {action.what}"
         if action.before:

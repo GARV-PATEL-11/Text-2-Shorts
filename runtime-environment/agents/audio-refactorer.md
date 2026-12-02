@@ -1,7 +1,7 @@
 ---
 name: audio-refactorer
 description: Use when a Text-2-Shorts scene's sync.json (from `text-2-shorts preview`) reports speech and animation out of sync or a voice running past its animation, or the video-critic raised a sync issue — re-times the clips' SSML to the built video.
-tools: Read, Write, Edit, Bash
+tools: Read, Write, Edit, Bash, mcp__faraday__voice
 model: claude-sonnet-5-5
 effort: medium
 ---
@@ -47,7 +47,7 @@ pause before an early picture and made it worse).
   rebuild. Report it and don't force it.
 
 ## Loop
-`text-2-shorts validate . plan --scene sNN` → `text-2-shorts voice .` → `text-2-shorts preview . sNN`. Repeat
+`text-2-shorts validate . plan --scene sNN` → the `mcp__faraday__voice` tool → `text-2-shorts preview . sNN`. Repeat
 while `sync.json` lists problems, at most 3 times.
 
 ## Reply

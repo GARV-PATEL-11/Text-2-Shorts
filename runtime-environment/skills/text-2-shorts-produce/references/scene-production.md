@@ -4,7 +4,7 @@
 approves them all at once (never scene by scene); each scene is ONE Python file, `scene_code.py`, whose clips are its
 sections.
 
-1. Voice: `text-2-shorts voice .` (only clips whose SSML changed) — audio from the planned SSML; word timings give
+1. Voice: the `mcp__faraday__voice` tool (Faraday runs `voice` on the host; only clips whose SSML changed) — audio from the planned SSML; word timings give
    each beat's time.
 2. Scene code: `text-2-shorts task . sNN` (prints the task: the execution plan, the TEMPLATE, each clip's real
    length from the voice) → **scene-builder** subagent writes `scenes/sNN/work/scene_code.py`

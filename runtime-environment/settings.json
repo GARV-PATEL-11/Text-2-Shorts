@@ -1,7 +1,7 @@
 {
   "permissions": {
     "defaultMode": "acceptEdits",
-    "allow": ["Bash(text-2-shorts:*)", "Bash(./check:*)", "Bash(ls:*)", "Bash(ffprobe:*)", "Bash(ffmpeg:*)"],
+    "allow": ["Bash(text-2-shorts:*)", "Bash(./check:*)", "Bash(ls:*)", "Bash(ffprobe:*)", "Bash(ffmpeg:*)", "mcp__faraday__voice"],
     "deny": ["Read(~/.aws/**)", "Read(~/.ssh/**)", "Read(~/.config/gcloud/**)", "Read(~/.netrc)", "Read(**/.env)"]
   },
   "sandbox": {
@@ -9,11 +9,11 @@
     "autoAllowBashIfSandboxed": true,
     "allowUnsandboxedCommands": false,
     "failIfUnavailable": true,
-    "excludedCommands": ["text-2-shorts voice", "text-2-shorts accept", "text-2-shorts final"],
+    "excludedCommands": ["text-2-shorts accept", "text-2-shorts final"],
     "filesystem": {
       "allowWrite": ["~/.cache/manim", "~/.cache/text-2-shorts/manim-media", "~/.cache/fontconfig"],
       "denyRead": ["~/.aws", "~/.ssh", "~/.config/gcloud", "~/.netrc", "./.env"]
     },
-    "network": { "allowedDomains": ["polly.us-east-1.amazonaws.com"] }
+    "network": { "allowedDomains": [] }
   }
 }

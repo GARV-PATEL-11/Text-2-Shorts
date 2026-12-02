@@ -79,11 +79,21 @@ def render_jail_prefix() -> list[str]:
     return list(RENDER_JAIL_PREFIX)
 
 
+def secret_environment() -> set[str]:
+    """The TTS credentials in this process's environment (from .env): the server voices on the host, so none of them
+    ever enters a run's jail. The region stays (it is not a secret, and the Polly client needs it)."""
+    return {
+        name
+        for name in os.environ
+        if (name.startswith("AWS_") and name not in {"AWS_REGION", "AWS_DEFAULT_REGION"}) or name.startswith("GOOGLE_")
+    }
+
+
 def build_jail_command(run: Path, command: list[str], interactive: bool = False) -> list[str]:
     """bwrap argv for one run session: system and repo read-only (the repo's .env blanked), only the run folder plus
-    Claude Code's own state/caches writable, a private throwaway $HOME into which exactly the PATH folders, the
-    install roots of claude and python, and the TTS credentials are mounted back read-only; own PID/IPC namespace;
-    network kept for the API."""
+    Claude Code's own state/caches writable, a private throwaway $HOME into which exactly the PATH folders and the
+    install roots of claude and python are mounted back read-only; no TTS credentials (voice runs on the host, through
+    the console's mcp__faraday__voice tool); own PID/IPC namespace; network kept for the API."""
     home = Path.home()
     is_within = lambda path, directory: path == directory or directory in path.parents
     mounts = {
@@ -101,9 +111,6 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
         # lives next to base_prefix: without it the link dangles in the jail and every text-2-shorts call fails.
         Path(sys.base_prefix).parent,
     }
-    mounts |= {home / ".aws", home / ".config" / "gcloud"}
-    if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
-        mounts.add(Path(os.environ["GOOGLE_APPLICATION_CREDENTIALS"]))
     argv = [
         "bwrap",
         "--ro-bind",
@@ -144,6 +151,8 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
     ):
         target = home / ".claude" / name
         argv += ["--ro-bind", str(target if target.exists() else missing), str(target)]
+    for name in sorted(secret_environment()):  # F37: a session that runs `env` must not see the TTS keys
+        argv += ["--unsetenv", name]
     argv += [
         "--ro-bind-try",
         str(home / ".claude.json"),

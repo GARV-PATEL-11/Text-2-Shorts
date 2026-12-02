@@ -15,7 +15,8 @@ see your files and you cannot change theirs.
   after that: the user reshuffles the look on the website (no Claude); then only re-render previews (CP3) and the final.
   Every stage, scene and clip has a status (pending · in_progress · completed · failed · requires_refactoring ·
   requires_user_approval · approved) in state.json, shown by `text-2-shorts status .`.
-  `text-2-shorts` commands validate, enforce the order, synthesise voice, check, accept and render.
+  `text-2-shorts` commands validate, enforce the order, check, accept and render; voice is the `mcp__faraday__voice`
+  tool (Faraday voices on the host, so no credentials are in here).
 - Models: this session (Haiku) talks with the user, refines requirements and routes; it builds nothing itself.
   Builders and refactors run on Opus (script-writer: outline and script; scene-planner: plans; scene-builder: code);
   critics, accuracy-reviewer and audio-refactorer on Sonnet; all at medium effort.

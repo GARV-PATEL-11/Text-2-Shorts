@@ -15,6 +15,7 @@ import json
 import re
 import secrets
 import shlex
+import subprocess
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +23,7 @@ from urllib.parse import urlparse
 
 from schemas.api import ConsoleEntry
 
+from app.config import REPOSITORY_ROOT
 from app.utilities import now_text
 from app.web import console
 
@@ -146,6 +148,14 @@ def describe(tool: str, tool_input: dict) -> str:
         return f"Search the web for “{tool_input.get('query', '')}”"
     return f"Use {tool}"
 
+VOICE_TOOL = {
+    "name": "voice",  # → mcp__faraday__voice
+    "description": "Voices the run's narration on the host: `text-2-shorts voice .` run by Faraday itself, so the "
+    "voice provider's credentials never enter the jail. Only clips whose SSML changed are voiced again.",
+    "inputSchema": {"type": "object", "properties": {}},
+}
+VOICE_SECONDS = 600  # under the jail's MCP_TOOL_TIMEOUT (630 s)
+
 
 def reply(ident, result: dict) -> dict:
     return {"jsonrpc": "2.0", "id": ident, "result": result}
@@ -169,12 +179,28 @@ def handle(run: Path, token: str | None, message: dict) -> dict | None:
         return reply(ident, {"protocolVersion": version, "capabilities": {"tools": {}},
                              "serverInfo": {"name": "faraday", "version": "1"}})  # fmt: skip
     if method == "tools/list":
-        return reply(ident, {"tools": [TOOL]})
+        return reply(ident, {"tools": [TOOL, VOICE_TOOL]})
     if method != "tools/call":
         return reply(ident, {})
+    if (message.get("params") or {}).get("name") == VOICE_TOOL["name"]:
+        return voice(turn.run, ident)
     arguments = (message.get("params") or {}).get("arguments") or {}
     tool_input = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
     return ask(turn, ident, str(arguments.get("tool_name", "")), tool_input, str(arguments.get("tool_use_id") or ""))
+
+
+def voice(run: Path, ident) -> dict:
+    """`text-2-shorts voice <run>` in the server's own environment (which holds the TTS keys): its output, as the
+    tool's result."""
+    try:
+        done = subprocess.run(
+            [str(REPOSITORY_ROOT / ".venv" / "bin" / "text-2-shorts"), "voice", str(run)],
+            capture_output=True, text=True, timeout=VOICE_SECONDS,
+        )  # fmt: skip
+        text, failed = (done.stdout + done.stderr).strip() or f"exit {done.returncode}", done.returncode != 0
+    except subprocess.TimeoutExpired:
+        text, failed = f"voice took longer than {VOICE_SECONDS} s; run it again to go on from the last voiced clip", True
+    return reply(ident, {"content": [{"type": "text", "text": text}], "isError": failed})
 
 
 def ask(turn: console.Turn, ident, tool: str, tool_input: dict, tool_use_id: str = "") -> dict:
