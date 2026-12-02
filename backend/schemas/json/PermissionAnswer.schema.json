@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "description": "POST /api/runs/<run>/console/permissions/<id>: the user's decision on a permission prompt.",
+  "properties": {
+    "decision": {
+      "enum": [
+        "once",
+        "session",
+        "deny"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "note": {
+      "default": "",
+      "description": "deny: what Claude should do instead",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision"
+  ],
+  "title": "PermissionAnswer",
+  "type": "object"
+}

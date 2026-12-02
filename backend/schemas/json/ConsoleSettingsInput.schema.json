@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "description": "PUT /api/runs/<run>/console/settings: the model and permission mode of the next turns.",
+  "properties": {
+    "model": {
+      "anyOf": [
+        {
+          "enum": [
+            "haiku",
+            "sonnet",
+            "opus"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model"
+    },
+    "mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "default",
+            "acceptEdits",
+            "plan",
+            "auto"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mode"
+    }
+  },
+  "title": "ConsoleSettingsInput",
+  "type": "object"
+}

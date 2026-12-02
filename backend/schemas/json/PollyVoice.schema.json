@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "gender": {
+      "default": "",
+      "title": "Gender",
+      "type": "string"
+    },
+    "language_code": {
+      "title": "Language Code",
+      "type": "string"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "engines": {
+      "description": "standard, neural, long-form, generative: what Polly has",
+      "items": {
+        "type": "string"
+      },
+      "title": "Engines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "language_code",
+    "language"
+  ],
+  "title": "PollyVoice",
+  "type": "object"
+}

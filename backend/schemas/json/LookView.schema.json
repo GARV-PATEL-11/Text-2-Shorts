@@ -25,6 +25,16 @@
       "description": "template.json exists",
       "title": "Saved",
       "type": "boolean"
+    },
+    "provider": {
+      "default": "polly",
+      "description": "the run's narration provider (its brief)",
+      "enum": [
+        "polly",
+        "google"
+      ],
+      "title": "Provider",
+      "type": "string"
     }
   },
   "required": [

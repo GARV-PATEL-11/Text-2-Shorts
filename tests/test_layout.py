@@ -162,3 +162,31 @@ def test_scene_code_lays_out_with_the_harness_helpers_and_the_probe_finds_nothin
     report = json.loads(result.stdout)
     errors = [finding for finding in report["findings"] if finding["severity"] == "ERROR"]
     assert errors == [], errors
+
+
+# ── the plan names each clip's layout, and the validator checks it against the standard ───────────────────────
+def test_the_plan_validator_checks_each_clips_layout(tmp_path):
+    from conftest import make_plan
+    from schemas.plans import ScenePlan
+    from test_workflow import approved_script_run
+
+    from app.workflow import validation
+
+    script = approved_script_run(tmp_path, 30, 30)
+    plan = make_plan(script, 2, clip_count=2, exits=[["wave"], []])
+    problems = lambda: [p for clip in ScenePlan.model_validate(plan).clips
+                        for p in validation.clip_problems(tmp_path, ScenePlan.model_validate(plan), clip)]  # fmt: skip
+    assert problems() == []
+    plan["clips"][1]["layout"] = None
+    assert any("layout missing" in p for p in problems())
+    plan["clips"][1]["layout"] = {"pattern": "WIDE_SHOT", "zones": {}}
+    assert any("unknown pattern" in p for p in problems())
+    plan["clips"][1]["layout"] = {"pattern": "FOCUS", "zones": {"note": "SIDE_PANEL"}}
+    assert any("SIDE_PANEL" in p for p in problems())  # an old prompt zone, or one the pattern doesn't use
+    plan["clips"][1]["layout"] = {"pattern": "FOCUS", "zones": {"title": "TITLE", "wave": "MAIN"}}
+    assert problems() == []  # the scene's title is held in TITLE through every clip
+    plan["clips"][0]["layout"] = {"pattern": "FOCUS", "zones": {"wave": "MAIN"}}
+    assert any("BRIDGE" in p for p in problems())  # from s02 the scene opens with its bridge
+    plan["clips"][0]["layout"] = {"pattern": "BRIDGE", "zones": {"wave": "MAIN"}}
+    plan["clips"][0]["transition_out"] = {"style": "fade", "seconds": 0.3}
+    assert any("carries" in p for p in problems())  # 'wave' continues into clip 2: a fade would blink it

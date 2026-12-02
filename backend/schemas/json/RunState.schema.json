@@ -195,10 +195,18 @@
     },
     "spend_usd": {
       "default": 0.0,
-      "description": "what its console turns cost, as Claude Code reports each turn",
+      "description": "what its console turns cost: the sum of session_costs",
       "minimum": 0,
       "title": "Spend Usd",
       "type": "number"
+    },
+    "session_costs": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "each Claude Code session's latest total_cost_usd (cumulative for a resumed session, F27)",
+      "title": "Session Costs",
+      "type": "object"
     },
     "attempts": {
       "additionalProperties": {

@@ -41,6 +41,32 @@
           "default": null,
           "description": "when the voice says each beat's phrase",
           "title": "Beat Times"
+        },
+        "words": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "subtitles: each spoken word, seconds into the clip",
+          "title": "Words"
         }
       },
       "required": [

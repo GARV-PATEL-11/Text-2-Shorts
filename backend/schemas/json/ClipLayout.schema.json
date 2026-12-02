@@ -1,0 +1,24 @@
+{
+  "additionalProperties": false,
+  "description": "The clip's layout (references/layout-standards.md): its pattern and the zone of each object it shows. The plan\nvalidator checks the names against backend/templates/video_settings.py (PATTERNS, the zones).",
+  "properties": {
+    "pattern": {
+      "description": "TITLE_CARD, BRIDGE, FOCUS, EXPLAIN, COMPARE, FLOW, GRAPH, DERIVATION, SUMMARY",
+      "title": "Pattern",
+      "type": "string"
+    },
+    "zones": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "object name \u2192 zone (TITLE, MAIN, SIDE, \u2026)",
+      "title": "Zones",
+      "type": "object"
+    }
+  },
+  "required": [
+    "pattern"
+  ],
+  "title": "ClipLayout",
+  "type": "object"
+}

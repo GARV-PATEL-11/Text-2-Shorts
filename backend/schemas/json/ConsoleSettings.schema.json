@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "description": "How the website's console runs its turns (`/model`, Shift+Tab, \"Allow for This Session\").",
+  "properties": {
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "haiku, sonnet or opus; None: the run session's model",
+      "title": "Model"
+    },
+    "mode": {
+      "default": "acceptEdits",
+      "description": "Claude Code's permission mode for console turns",
+      "enum": [
+        "default",
+        "acceptEdits",
+        "plan",
+        "auto"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "allowed": {
+      "description": "this session's allowances (held by the server, never stored), e.g. Bash(make video *)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed",
+      "type": "array"
+    }
+  },
+  "title": "ConsoleSettings",
+  "type": "object"
+}

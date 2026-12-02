@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "PollyVoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "gender": {
+          "default": "",
+          "title": "Gender",
+          "type": "string"
+        },
+        "language_code": {
+          "title": "Language Code",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "engines": {
+          "description": "standard, neural, long-form, generative: what Polly has",
+          "items": {
+            "type": "string"
+          },
+          "title": "Engines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "language_code",
+        "language"
+      ],
+      "title": "PollyVoice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /api/voices: the narrators to choose from, and the sentence every preview speaks.",
+  "properties": {
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "template": {
+      "description": "the preview sentence with {agent} {speed} {provider} {engine}",
+      "title": "Template",
+      "type": "string"
+    },
+    "voices": {
+      "items": {
+        "$ref": "#/$defs/PollyVoice"
+      },
+      "title": "Voices",
+      "type": "array"
+    },
+    "curated": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "the template's own voice options: 'Voice:engine' \u2192 option id",
+      "title": "Curated",
+      "type": "object"
+    }
+  },
+  "required": [
+    "provider",
+    "template",
+    "voices"
+  ],
+  "title": "VoiceList",
+  "type": "object"
+}

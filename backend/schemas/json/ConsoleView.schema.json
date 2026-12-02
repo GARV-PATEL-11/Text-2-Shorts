@@ -2,7 +2,7 @@
   "$defs": {
     "ConsoleEntry": {
       "additionalProperties": false,
-      "description": "One line of the console (console.jsonl): what the user said, what Claude said or did, or what happened.",
+      "description": "One line of the console (console.jsonl): what the user said, what Claude said or did, or what happened.\nAppend-only: a tool's `result` and a prompt's `answer` carry the `id` of the entry they complete. `partial`\n(streamed text) and `thinking` are sent while a turn runs and never stored.",
       "properties": {
         "at": {
           "title": "At",
@@ -14,6 +14,11 @@
             "claude",
             "question",
             "tool",
+            "result",
+            "permission",
+            "answer",
+            "partial",
+            "thinking",
             "system",
             "error"
           ],
@@ -32,6 +37,89 @@
           },
           "title": "Options",
           "type": "array"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "tool_use id (tool, result) or prompt id (permission, answer)",
+          "title": "Id"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the tool's name (tool, result, permission)",
+          "title": "Tool"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the tool's input, long strings cut (tool, permission)",
+          "title": "Input"
+        },
+        "is_error": {
+          "default": false,
+          "title": "Is Error",
+          "type": "boolean"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "result: time from the call to its result",
+          "title": "Duration Ms"
+        },
+        "stats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the end of a turn (system or error)"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "permission: the allowance 'Allow for This Session' would add",
+          "title": "Rule"
         }
       },
       "required": [
@@ -40,6 +128,147 @@
         "text"
       ],
       "title": "ConsoleEntry",
+      "type": "object"
+    },
+    "ConsoleSession": {
+      "additionalProperties": false,
+      "description": "The run session as Claude Code's init event describes it (the last turn's).",
+      "properties": {
+        "session_id": {
+          "default": "",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
+        "cwd": {
+          "default": "",
+          "title": "Cwd",
+          "type": "string"
+        },
+        "permission_mode": {
+          "default": "",
+          "title": "Permission Mode",
+          "type": "string"
+        },
+        "slash_commands": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Slash Commands",
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "agents": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Agents",
+          "type": "array"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "array"
+        }
+      },
+      "title": "ConsoleSession",
+      "type": "object"
+    },
+    "ConsoleSettings": {
+      "additionalProperties": false,
+      "description": "How the website's console runs its turns (`/model`, Shift+Tab, \"Allow for This Session\").",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "haiku, sonnet or opus; None: the run session's model",
+          "title": "Model"
+        },
+        "mode": {
+          "default": "acceptEdits",
+          "description": "Claude Code's permission mode for console turns",
+          "enum": [
+            "default",
+            "acceptEdits",
+            "plan",
+            "auto"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "allowed": {
+          "description": "this session's allowances (held by the server, never stored), e.g. Bash(make video *)",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed",
+          "type": "array"
+        }
+      },
+      "title": "ConsoleSettings",
+      "type": "object"
+    },
+    "TurnStats": {
+      "additionalProperties": false,
+      "description": "What one console turn used, as Claude Code's result event reports it.",
+      "properties": {
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
+        "cost_usd": {
+          "default": 0.0,
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "duration_ms": {
+          "default": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "context_tokens": {
+          "default": 0,
+          "description": "input + cache tokens of the turn's last request: the context in use",
+          "title": "Context Tokens",
+          "type": "integer"
+        },
+        "context_window": {
+          "default": 0,
+          "title": "Context Window",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "tools": {
+          "default": 0,
+          "title": "Tools",
+          "type": "integer"
+        }
+      },
+      "title": "TurnStats",
       "type": "object"
     }
   },
@@ -61,6 +290,50 @@
       },
       "title": "Entries",
       "type": "array"
+    },
+    "settings": {
+      "$ref": "#/$defs/ConsoleSettings"
+    },
+    "session": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConsoleSession"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "pending": {
+      "description": "permission prompts waiting for the user",
+      "items": {
+        "$ref": "#/$defs/ConsoleEntry"
+      },
+      "title": "Pending",
+      "type": "array"
+    },
+    "rules": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "description": "the run's settings.json allow and deny",
+      "title": "Rules",
+      "type": "object"
+    },
+    "default_model": {
+      "default": "",
+      "title": "Default Model",
+      "type": "string"
+    },
+    "spend_usd": {
+      "default": 0.0,
+      "description": "what this run's console turns cost in all",
+      "title": "Spend Usd",
+      "type": "number"
     }
   },
   "required": [

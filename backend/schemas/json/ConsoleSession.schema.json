@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "description": "The run session as Claude Code's init event describes it (the last turn's).",
+  "properties": {
+    "session_id": {
+      "default": "",
+      "title": "Session Id",
+      "type": "string"
+    },
+    "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+    },
+    "cwd": {
+      "default": "",
+      "title": "Cwd",
+      "type": "string"
+    },
+    "permission_mode": {
+      "default": "",
+      "title": "Permission Mode",
+      "type": "string"
+    },
+    "slash_commands": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Slash Commands",
+      "type": "array"
+    },
+    "skills": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Skills",
+      "type": "array"
+    },
+    "agents": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Agents",
+      "type": "array"
+    },
+    "tools": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tools",
+      "type": "array"
+    }
+  },
+  "title": "ConsoleSession",
+  "type": "object"
+}
