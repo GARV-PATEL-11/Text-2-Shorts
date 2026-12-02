@@ -165,3 +165,21 @@ Severity: **S1** breaks the run / security · **S2** wrong output or wasted mone
   onset +0.03…+0.26 s, −16.2 LUFS. The unit test can't see a 0.24 % stretch on a 6 s clip, so the check is the real-file measurement;
   improvement: a media check on final.mp4 that compares audio and video stream lengths (> 0.1 s → ERROR).
 - Assembly speed: the clip mux and the fade pass each re-encode 1440p120 (~7 min each); a single pass would halve the assembly.
+
+## Fixes after the run (plan: ~/.claude/plans/curried-plotting-kurzweil.md, 2026-12-02)
+| Finding | Commit | What changed |
+|---|---|---|
+| Phase 0 | faa393e…acd1af4 | the in-run fixes committed in six topic commits + these notes |
+| F37 | a50097f | no AWS/Google secrets in the jail; voice is the console's `mcp__faraday__voice` tool, run on the host (STS federation tokens were denied for the key). **Rotate the AWS key.** |
+| F13 | 9516be3 | the jail always mounts empty personal settings and CLAUDE.md (user decision) |
+| F1, F2 | 60300e1 | sign-in needs the token `serve` opens the browser with (user decision: auto-opened link) |
+| F17 | 6627215 | approve/usage-ok blocked for subagents by any launcher; nobody Write/Edits state.json or decisions.jsonl |
+| F45b | 759a8ec | a beat never marked with self.beat makes in_sync false |
+| F27, F18 | c84570d | spend = each session's latest cumulative cost; a turn shows its own cost |
+| F25 | a80da6b | one script-critic round per return to CP1 |
+| F51, F21, F22, F10 | 856cc0c | `cd <run> && <allowed>` needs no prompt; read-only commands allowed; agents write with Write/Edit; no home-made launchers |
+| F31 | e92d26f | serve's shutdown stops every running turn (5 s graceful timeout) |
+| F9 | 1bdf29b | serve self-checks the run jail at startup |
+Deferred: F26 rest (dead prompt slots; rare now that MCP_TOOL_TIMEOUT outlasts the wait), F40 rest (moot: voice runs on
+the host, accept works in the sandbox), F47 (field diff in the CP2 refusal). Next: plan Phase 2 (media), rest of
+Phase 4, Phase 5, Phase 6.
