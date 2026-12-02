@@ -253,8 +253,17 @@ def check_final_media(path: Path) -> list[MediaFinding]:
     width, height = video_stream.get("width") or 0, video_stream.get("height") or 0
     if not height or abs(width / height - 16 / 9) > 0.01:
         findings.append({"severity": "ERROR", "code": "ASPECT_RATIO", "message": f"{width}x{height} is not 16:9"})
-    if not any(stream["codec_type"] == "audio" for stream in streams):
+    audio_stream = next((stream for stream in streams if stream["codec_type"] == "audio"), None)
+    if audio_stream is None:
         findings.append({"severity": "ERROR", "code": "NO_AUDIO", "message": "no audio stream"})
+    elif abs(float(audio_stream.get("duration", 0)) - float(video_stream.get("duration", 0))) > 0.1:
+        findings.append(  # a stretched or padded soundtrack drifts out of sync along the video (F54)
+            {
+                "severity": "ERROR",
+                "code": "AV_LENGTH",
+                "message": f"audio {audio_stream.get('duration')} s vs video {video_stream.get('duration')} s",
+            }
+        )
     ffmpeg_log = subprocess.run(
         [
             "ffmpeg",

@@ -7,7 +7,7 @@ drift is bounded per clip by the timing checker's tolerance, instead of per scen
 A clip's sound effects (the user's own files) are mixed into its audio. Every part must have the same stream
 parameters before concatenation. Clips → scene by concat; scenes → video with the template's transition (cut, fade
 through the background colour, or crossfade); the user's background music is looped under the voice; then EBU R128
-loudness normalisation once.
+loudness normalisation once (one measured gain).
 
 Usage:
   python backend/tools/assemble_clips.py --manifest assembly.json --out final.mp4
@@ -148,6 +148,16 @@ def run_ffmpeg(*arguments: str) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *arguments], check=True)
 
 
+def loudness_gain_db(path: Path, target_lufs: float = -16.0, peak_ceiling_db: float = -1.5) -> float:
+    """The gain that brings the audio to the EBU R128 target without its true peak passing the ceiling."""
+    measured = subprocess.run(
+        ["ffmpeg", "-nostats", "-i", str(path), "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+        capture_output=True, text=True, check=True,
+    ).stderr  # fmt: skip
+    stats = json.loads(measured[measured.rindex("{") :])
+    return min(target_lufs - float(stats["input_i"]), peak_ceiling_db - float(stats["input_tp"]))
+
+
 def join_scenes(scene_files: list[Path], output_path: Path, transition: dict) -> None:
     """cut = plain concat; fade = each scene fades through the background colour (length kept); crossfade = the
     scenes overlap by `seconds` (video xfade, audio acrossfade)."""
@@ -272,27 +282,11 @@ def assemble(manifest: dict, output_path: Path, work_directory: Path, loudnorm: 
         mixed = work_directory / "video_music.mp4"
         add_music(raw_video, manifest["music"], mixed)
         raw_video = mixed
-    if loudnorm:
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-loglevel",
-                "error",
-                "-i",
-                str(raw_video),
-                "-c:v",
-                "copy",
-                "-af",
-                "loudnorm=I=-16:TP=-1.5:LRA=11",
-                "-c:a",
-                "aac",
-                "-ar",
-                "48000",
-                str(output_path),
-            ],
-            check=True,
-        )
+    if loudnorm:  # one measured gain, not the loudnorm filter: its dynamic mode stretched 307.4 s of audio by 0.75 s
+        run_ffmpeg(
+            "-i", str(raw_video), "-c:v", "copy", "-af", f"volume={loudness_gain_db(raw_video):.2f}dB",
+            "-c:a", "aac", "-ar", "48000", str(output_path),
+        )  # fmt: skip
     else:
         raw_video.replace(output_path)
     report["final_s"] = round(probe_duration_seconds(output_path), 3)

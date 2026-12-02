@@ -1299,7 +1299,14 @@ def test_delivery_checks_cover_silence_peaks_decoding_duration_and_completeness(
         check=True,
     )
     codes = {finding.code for finding in production.check_final_media(video)}
-    assert {"RESOLUTION", "ASPECT_RATIO", "SILENCE", "TRUE_PEAK"} <= codes and "DECODE_ERRORS" not in codes
+    assert {"RESOLUTION", "ASPECT_RATIO", "SILENCE", "TRUE_PEAK"} <= codes and not {"DECODE_ERRORS", "AV_LENGTH"} & codes
+    stretched = tmp_path / "stretched.mp4"  # 4 s of picture, 5 s of sound: drifts out of sync (F54)
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=320x240:r=30:d=4"]
+        + ["-f", "lavfi", "-i", "sine=frequency=440:duration=5", "-c:v", "libx264", "-c:a", "aac", str(stretched)],
+        check=True,
+    )
+    assert "AV_LENGTH" in {finding.code for finding in production.check_final_media(stretched)}
 
     script = approved_script_run(tmp_path, 30, 30)
     plans = [ScenePlan.model_validate(make_plan(script, number)) for number in (1, 2)]
