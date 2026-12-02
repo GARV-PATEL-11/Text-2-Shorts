@@ -1548,3 +1548,12 @@ def test_installing_the_same_template_again_writes_nothing(tmp_path, runtime_tem
     finally:
         for path in [folder, *files]:
             path.chmod(path.stat().st_mode | stat.S_IWUSR)
+
+
+def test_a_code_change_makes_the_scene_a_new_video(tmp_path):  # F70: a fix after a passing critique went unreviewed
+    two_scenes_after_cp2(tmp_path)
+    code = tmp_path / "scenes" / "s01" / "scene_code.py"
+    code.write_text("# first build\n")
+    before = fingerprints.scene_video_hash(tmp_path, "s01")
+    code.write_text("# patched after the critic passed it\n")
+    assert fingerprints.scene_video_hash(tmp_path, "s01") != before

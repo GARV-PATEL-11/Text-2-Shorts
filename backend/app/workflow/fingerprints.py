@@ -94,7 +94,7 @@ def file_hash(path: Path) -> str | None:
 
 def scene_fingerprint(run: Path, plan: ScenePlan) -> str:
     """A scene's video and audio as they are now: its clip keys, each clip's audio and sound effects (their files'
-    content too), and what the renderer draws behind every clip (backdrop, grid, border, subtitles)."""
+    content too), what the renderer draws behind every clip (backdrop, grid, border, subtitles) and the accepted code."""
     audio_index_path = run / "scenes" / plan.scene_id / "audio" / "index.json"
     audio_index = read_json(audio_index_path) or {}
     return content_hash(
@@ -102,6 +102,7 @@ def scene_fingerprint(run: Path, plan: ScenePlan) -> str:
         [audio_index.get(clip.clip_id) for clip in plan.clips],
         [[(effect.model_dump(), file_hash(run / effect.file)) for effect in clip.sound_effects] for clip in plan.clips],
         drawing(run),
+        file_hash(run / "scenes" / plan.scene_id / "scene_code.py"),  # a code fix is a new video to critique (F70)
     )
 
 
