@@ -90,6 +90,12 @@ def react(hook_event: HookEvent) -> None:
         summary = f"Text-2-Shorts run {run.name}\n{status_text(run)}\n\nNEXT BATCH\n{format_actions(next_actions(run))}"
         output = HookOutput(systemMessage=summary, hookSpecificOutput=SessionStartContext(additionalContext=summary))
         print(output.model_dump_json(exclude_none=True))
+    elif hook_event.hook_event_name == "PostToolUseFailure":  # failed calls were invisible in the log (F73)
+        detail = tool_input.file_path or tool_input.command or tool_input.description or ""
+        row = LogEntry(ts=now_text(), tool=hook_event.tool_name, detail=str(detail)[:300], agent=hook_event.agent_type)
+        row.shown = f"{hook_event.tool_name}: {detail} — FAILED: {(hook_event.error or '')[:300]}"
+        log.warning("%s", row.shown[:2000])
+        append_jsonl(run, "log.jsonl", row)
     elif hook_event.hook_event_name == "PostToolUse":
         detail = tool_input.file_path or tool_input.command or tool_input.description or ""
         tool, agent = hook_event.tool_name, tool_input.subagent_type  # the subagent this call dispatches

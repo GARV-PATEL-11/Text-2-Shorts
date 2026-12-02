@@ -637,3 +637,13 @@ def test_the_log_names_the_subagent_behind_each_call(tmp_path):  # F77: 1,136 of
     row = json.loads((run / "log.jsonl").read_text().splitlines()[-1])
     assert row["agent"] == "audio-refactorer"
     assert "sync:refactors" not in json.loads((run / "state.json").read_text() if (run / "state.json").exists() else "{}").get("attempts", {})
+
+
+def test_a_failed_call_is_logged(tmp_path):  # F73: `task . s01` and `accept` failures left no line
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "brief.json").write_text("{}")
+    run_hook({"hook_event_name": "PostToolUseFailure", "cwd": str(run), "tool_name": "Bash",
+              "tool_input": {"command": "text-2-shorts accept . s01"}, "error": "bwrap: No permissions"})  # fmt: skip
+    row = json.loads((run / "log.jsonl").read_text().splitlines()[-1])
+    assert "FAILED: bwrap: No permissions" in row["shown"] and "accept" in row["shown"]
