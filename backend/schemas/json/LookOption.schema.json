@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "detail": {
+      "default": "",
+      "description": "what it means beyond its name (voice ids, rate, tone rules)",
+      "title": "Detail",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "label"
+  ],
+  "title": "LookOption",
+  "type": "object"
+}

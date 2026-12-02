@@ -1,0 +1,1609 @@
+{
+ "version": "3.0",
+ "aspect_ratio": "16:9",
+ "language": "English",
+ "notes": "Only standardised look-and-sound choices live here. Layout, motion, emphasis, line weights and on-screen density are decided by the planning agent per video.",
+ "elements": {
+  "theme_mode": {
+   "group": "mode",
+   "description": "Choose a dark or a light screen. Every colour below has a version for each.",
+   "variants": [
+    {
+     "id": "dark",
+     "label": "Dark"
+    },
+    {
+     "id": "light",
+     "label": "Light"
+    }
+   ]
+  },
+  "frame": {
+   "group": "canvas",
+   "description": "Resolution and frame rate. Always 16:9; the scene is 14.222 x 8 Manim units.",
+   "variants": [
+    {
+     "id": "draft_480p15",
+     "label": "Draft 480p 15fps",
+     "pixel_width": 854,
+     "pixel_height": 480,
+     "frame_rate": 15
+    },
+    {
+     "id": "hd_720p30",
+     "label": "HD 720p 30fps",
+     "pixel_width": 1280,
+     "pixel_height": 720,
+     "frame_rate": 30
+    },
+    {
+     "id": "fhd_1080p30",
+     "label": "Full HD 1080p 30fps",
+     "pixel_width": 1920,
+     "pixel_height": 1080,
+     "frame_rate": 30
+    },
+    {
+     "id": "fhd_1080p60",
+     "label": "Full HD 1080p 60fps",
+     "pixel_width": 1920,
+     "pixel_height": 1080,
+     "frame_rate": 60
+    },
+    {
+     "id": "uhd_4k30",
+     "label": "4K 30fps",
+     "pixel_width": 3840,
+     "pixel_height": 2160,
+     "frame_rate": 30
+    }
+   ]
+  },
+  "background_type": {
+   "group": "background",
+   "description": "How the background looks: one flat colour, a gradient, or a soft glow in the centre. A chalk or paper texture can be added.",
+   "variants": [
+    {
+     "id": "plain",
+     "label": "Plain",
+     "fill": "solid",
+     "grid": false,
+     "texture": false
+    },
+    {
+     "id": "plain_grid",
+     "label": "Plain + grid",
+     "fill": "solid",
+     "grid": true,
+     "texture": false
+    },
+    {
+     "id": "gradient",
+     "label": "Gradient",
+     "fill": "linear",
+     "grid": false,
+     "texture": false
+    },
+    {
+     "id": "gradient_grid",
+     "label": "Gradient + grid",
+     "fill": "linear",
+     "grid": true,
+     "texture": false
+    },
+    {
+     "id": "glow",
+     "label": "Centre glow",
+     "fill": "radial",
+     "grid": false,
+     "texture": false
+    },
+    {
+     "id": "textured",
+     "label": "Textured, like chalk or paper",
+     "fill": "solid",
+     "grid": false,
+     "texture": true
+    },
+    {
+     "id": "textured_grid",
+     "label": "Textured + grid",
+     "fill": "solid",
+     "grid": true,
+     "texture": true
+    }
+   ]
+  },
+  "background_color": {
+   "group": "background",
+   "description": "The colour of the background. Gradients and glows use its lighter and darker shades.",
+   "variants": [
+    {
+     "id": "slate",
+     "label": "Slate",
+     "dark": {
+      "base": "#151a21",
+      "shade": "#0b0e13",
+      "glow": "#222a35"
+     },
+     "light": {
+      "base": "#f6f7f9",
+      "shade": "#e8ebf0",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "teal",
+     "label": "Deep teal",
+     "dark": {
+      "base": "#0e2733",
+      "shade": "#071820",
+      "glow": "#163d4e"
+     },
+     "light": {
+      "base": "#eef5f6",
+      "shade": "#dce9ec",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "green",
+     "label": "Board green",
+     "dark": {
+      "base": "#1f3329",
+      "shade": "#13211a",
+      "glow": "#284236"
+     },
+     "light": {
+      "base": "#eff4ef",
+      "shade": "#dfe9df",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "navy",
+     "label": "Navy",
+     "dark": {
+      "base": "#102a4c",
+      "shade": "#081a31",
+      "glow": "#183c69"
+     },
+     "light": {
+      "base": "#edf2fa",
+      "shade": "#dbe4f2",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "indigo",
+     "label": "Indigo night",
+     "dark": {
+      "base": "#14162a",
+      "shade": "#07080f",
+      "glow": "#22264a"
+     },
+     "light": {
+      "base": "#f2f2f9",
+      "shade": "#e3e3f1",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "neutral",
+     "label": "Neutral",
+     "dark": {
+      "base": "#141414",
+      "shade": "#080808",
+      "glow": "#262626"
+     },
+     "light": {
+      "base": "#ffffff",
+      "shade": "#eceff3",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "warm",
+     "label": "Warm paper",
+     "dark": {
+      "base": "#211c16",
+      "shade": "#14110d",
+      "glow": "#332b22"
+     },
+     "light": {
+      "base": "#f4efe4",
+      "shade": "#e9e0cd",
+      "glow": "#fffaf0"
+     }
+    },
+    {
+     "id": "obsidian",
+     "label": "Obsidian",
+     "dark": {
+      "base": "#0e0e10",
+      "shade": "#060607",
+      "glow": "#1a1a1d"
+     },
+     "light": {
+      "base": "#f4f4f5",
+      "shade": "#e7e7ea",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "aurora",
+     "label": "Aurora",
+     "dark": {
+      "base": "#0b2226",
+      "shade": "#0a0816",
+      "glow": "#1d4a46"
+     },
+     "light": {
+      "base": "#e9f6f3",
+      "shade": "#e6e2f4",
+      "glow": "#ffffff"
+     }
+    },
+    {
+     "id": "ivory",
+     "label": "Ivory",
+     "dark": {
+      "base": "#1f1c14",
+      "shade": "#13110b",
+      "glow": "#302b1f"
+     },
+     "light": {
+      "base": "#f8f1dc",
+      "shade": "#efe4c4",
+      "glow": "#fffaea"
+     }
+    },
+    {
+     "id": "lavender",
+     "label": "Lavender",
+     "dark": {
+      "base": "#1b1626",
+      "shade": "#100c18",
+      "glow": "#2b2340"
+     },
+     "light": {
+      "base": "#f1ecf9",
+      "shade": "#e3dbf3",
+      "glow": "#fbf9ff"
+     }
+    },
+    {
+     "id": "arctic",
+     "label": "Arctic",
+     "dark": {
+      "base": "#0c1e26",
+      "shade": "#061218",
+      "glow": "#163644"
+     },
+     "light": {
+      "base": "#eaf5f9",
+      "shade": "#d6eaf2",
+      "glow": "#f9fdff"
+     }
+    },
+    {
+     "id": "peach",
+     "label": "Peach",
+     "dark": {
+      "base": "#26170f",
+      "shade": "#170d08",
+      "glow": "#3a2418"
+     },
+     "light": {
+      "base": "#fcede4",
+      "shade": "#f6dccd",
+      "glow": "#fff8f3"
+     }
+    }
+   ]
+  },
+  "grid_type": {
+   "group": "grid",
+   "description": "The pattern behind the picture: dots, graph paper, a coordinate plane or an isometric grid. Shown only when the background includes a grid.",
+   "variants": [
+    {
+     "id": "dots",
+     "label": "Dot grid",
+     "kind": "dots",
+     "spacing": 0.5,
+     "dot_radius": 0.014
+    },
+    {
+     "id": "square",
+     "label": "Square grid",
+     "kind": "square",
+     "spacing": 0.5,
+     "stroke_width": 1.0
+    },
+    {
+     "id": "graph_paper",
+     "label": "Graph paper",
+     "kind": "graph_paper",
+     "major": 1.0,
+     "minor": 0.25,
+     "major_stroke": 1.4,
+     "minor_stroke": 0.6,
+     "minor_opacity_ratio": 0.4
+    },
+    {
+     "id": "number_plane",
+     "label": "Coordinate plane",
+     "kind": "number_plane",
+     "spacing": 1.0,
+     "stroke_width": 1.0,
+     "axis_stroke": 2.0,
+     "axis_opacity_ratio": 2.0,
+     "faded_line_ratio": 2
+    },
+    {
+     "id": "isometric",
+     "label": "Isometric",
+     "kind": "isometric",
+     "spacing": 0.6,
+     "stroke_width": 0.8
+    },
+    {
+     "id": "polar",
+     "label": "Polar",
+     "kind": "polar",
+     "ring_spacing": 1.0,
+     "spokes": 12,
+     "stroke_width": 0.9
+    },
+    {
+     "id": "ruled",
+     "label": "Ruled notebook",
+     "kind": "ruled",
+     "spacing": 0.6,
+     "stroke_width": 1.0,
+     "margin_line_x": 1.4
+    }
+   ]
+  },
+  "grid_color": {
+   "group": "grid",
+   "description": "The colour of the grid lines.",
+   "variants": [
+    {
+     "id": "auto",
+     "label": "Automatic: white on a dark screen, black on a light one",
+     "source": "auto"
+    },
+    {
+     "id": "secondary",
+     "label": "Secondary palette",
+     "source": "role",
+     "role": "secondary"
+    },
+    {
+     "id": "outline",
+     "label": "Outline",
+     "source": "role",
+     "role": "outline"
+    },
+    {
+     "id": "given",
+     "label": "Main colour",
+     "source": "role",
+     "role": "given"
+    },
+    {
+     "id": "accent",
+     "label": "Accent",
+     "source": "role",
+     "role": "accent"
+    }
+   ]
+  },
+  "grid_opacity": {
+   "group": "grid",
+   "description": "How strong the grid lines are, from a whisper to clearly visible.",
+   "variants": [
+    {
+     "id": "whisper",
+     "label": "Whisper",
+     "opacity": 0.06
+    },
+    {
+     "id": "faint",
+     "label": "Faint",
+     "opacity": 0.1
+    },
+    {
+     "id": "subtle",
+     "label": "Subtle",
+     "opacity": 0.15
+    },
+    {
+     "id": "soft",
+     "label": "Soft",
+     "opacity": 0.22
+    },
+    {
+     "id": "visible",
+     "label": "Visible",
+     "opacity": 0.3
+    }
+   ]
+  },
+  "primary_palette": {
+   "group": "colour",
+   "description": "The main colours: text, the thing being discussed, what is given, what is worked out, and warnings. Each set has a dark and a light version.",
+   "variants": [
+    {
+     "id": "classic",
+     "label": "Classic",
+     "dark": {
+      "text": "#FFFFFF",
+      "focus": "#FFFF00",
+      "given": "#58C4DD",
+      "derived": "#83C167",
+      "warning": "#FC6255"
+     },
+     "light": {
+      "text": "#1B1B1B",
+      "focus": "#B04A00",
+      "given": "#1F5F99",
+      "derived": "#2E7D32",
+      "warning": "#C0392B"
+     }
+    },
+    {
+     "id": "chalk_pastel",
+     "label": "Chalk pastel",
+     "dark": {
+      "text": "#F2F2EE",
+      "focus": "#FFEA94",
+      "given": "#9CDCEB",
+      "derived": "#A6CF8C",
+      "warning": "#FF8080"
+     },
+     "light": {
+      "text": "#2B2B2B",
+      "focus": "#A0521A",
+      "given": "#2C6E8F",
+      "derived": "#3F7A2E",
+      "warning": "#B03A2E"
+     }
+    },
+    {
+     "id": "ink",
+     "label": "Ink",
+     "dark": {
+      "text": "#F5F5F5",
+      "focus": "#FF6B5B",
+      "given": "#6FB3E0",
+      "derived": "#7CC47F",
+      "warning": "#FF8A80"
+     },
+     "light": {
+      "text": "#1B1B1B",
+      "focus": "#C0392B",
+      "given": "#1F5F99",
+      "derived": "#2E7D32",
+      "warning": "#8E2B3A"
+     }
+    },
+    {
+     "id": "neon",
+     "label": "Neon",
+     "dark": {
+      "text": "#E6E6F0",
+      "focus": "#FFE600",
+      "given": "#00D1FF",
+      "derived": "#39FF88",
+      "warning": "#FF5C85"
+     },
+     "light": {
+      "text": "#14141F",
+      "focus": "#C2006B",
+      "given": "#0067A3",
+      "derived": "#007F43",
+      "warning": "#C8102E"
+     }
+    },
+    {
+     "id": "okabe_ito",
+     "label": "Colour-blind safe: the Okabe-Ito set, chosen by Masataka Okabe and Kei Ito, who are both colour-blind themselves",
+     "dark": {
+      "text": "#FFFFFF",
+      "focus": "#F0E442",
+      "given": "#56B4E9",
+      "derived": "#22B58C",
+      "warning": "#F0782A"
+     },
+     "light": {
+      "text": "#000000",
+      "focus": "#C04F00",
+      "given": "#0072B2",
+      "derived": "#00775A",
+      "warning": "#A3366F"
+     }
+    },
+    {
+     "id": "earth",
+     "label": "Earth",
+     "dark": {
+      "text": "#F3EDE2",
+      "focus": "#F2C14E",
+      "given": "#7FB7BE",
+      "derived": "#A3C585",
+      "warning": "#E07A5F"
+     },
+     "light": {
+      "text": "#2B2118",
+      "focus": "#A4471A",
+      "given": "#2F6F7A",
+      "derived": "#4F6E25",
+      "warning": "#A23B2A"
+     }
+    },
+    {
+     "id": "mono_red",
+     "label": "Mono + red",
+     "dark": {
+      "text": "#F5F5F5",
+      "focus": "#FF5A66",
+      "given": "#BDBDBD",
+      "derived": "#E0E0E0",
+      "warning": "#FF8A3D"
+     },
+     "light": {
+      "text": "#111111",
+      "focus": "#D62839",
+      "given": "#3A3A3A",
+      "derived": "#1D3557",
+      "warning": "#9E0016"
+     }
+    }
+   ]
+  },
+  "secondary_palette": {
+   "group": "colour",
+   "description": "The quieter colours: labels and notes, panel fills, dividers, and faded items.",
+   "variants": [
+    {
+     "id": "neutral_grey",
+     "label": "Neutral grey",
+     "dark": {
+      "secondary": "#BBBBBB",
+      "surface": "#FFFFFF",
+      "outline": "#8C8C8C",
+      "dim": "#6E6E6E"
+     },
+     "light": {
+      "secondary": "#5A5A5A",
+      "surface": "#000000",
+      "outline": "#8A8A8A",
+      "dim": "#A8A8A8"
+     }
+    },
+    {
+     "id": "cool_slate",
+     "label": "Cool slate",
+     "dark": {
+      "secondary": "#A9B8C9",
+      "surface": "#CFE0F5",
+      "outline": "#7D90A8",
+      "dim": "#5D6E84"
+     },
+     "light": {
+      "secondary": "#4A5A6E",
+      "surface": "#1E3A5F",
+      "outline": "#7D90A8",
+      "dim": "#A9B8C9"
+     }
+    },
+    {
+     "id": "warm_stone",
+     "label": "Warm stone",
+     "dark": {
+      "secondary": "#C9BBA8",
+      "surface": "#F5E6CF",
+      "outline": "#9C8C78",
+      "dim": "#6E6252"
+     },
+     "light": {
+      "secondary": "#6B5B48",
+      "surface": "#5C4422",
+      "outline": "#9C8C78",
+      "dim": "#BFB3A2"
+     }
+    },
+    {
+     "id": "sage",
+     "label": "Sage",
+     "dark": {
+      "secondary": "#B5C7B0",
+      "surface": "#DDEFD8",
+      "outline": "#8FA389",
+      "dim": "#64765F"
+     },
+     "light": {
+      "secondary": "#55654F",
+      "surface": "#2F4A2A",
+      "outline": "#8FA389",
+      "dim": "#B5C7B0"
+     }
+    },
+    {
+     "id": "steel",
+     "label": "Steel blue",
+     "dark": {
+      "secondary": "#9DB4CF",
+      "surface": "#BFD7F2",
+      "outline": "#6F8BAD",
+      "dim": "#4F6A8C"
+     },
+     "light": {
+      "secondary": "#4F6A8C",
+      "surface": "#1F4E85",
+      "outline": "#6F8BAD",
+      "dim": "#9FB4CC"
+     }
+    },
+    {
+     "id": "plum",
+     "label": "Plum",
+     "dark": {
+      "secondary": "#C3B1CF",
+      "surface": "#E8DAF2",
+      "outline": "#9A86A8",
+      "dim": "#6F5E7C"
+     },
+     "light": {
+      "secondary": "#5E4A6E",
+      "surface": "#4A2A63",
+      "outline": "#9A86A8",
+      "dim": "#BFAFCB"
+     }
+    },
+    {
+     "id": "sand",
+     "label": "Sand",
+     "dark": {
+      "secondary": "#D6C7A1",
+      "surface": "#FFF3D1",
+      "outline": "#AD9F7A",
+      "dim": "#7D7155"
+     },
+     "light": {
+      "secondary": "#6E6240",
+      "surface": "#6A5418",
+      "outline": "#AD9F7A",
+      "dim": "#CFC4A4"
+     }
+    }
+   ]
+  },
+  "accent_color": {
+   "group": "colour",
+   "description": "One highlight colour. It also marks the spoken word in the subtitles, unless the subtitle style says otherwise.",
+   "variants": [
+    {
+     "id": "amber",
+     "label": "Amber",
+     "dark": {
+      "accent": "#F0AC5F"
+     },
+     "light": {
+      "accent": "#A55A00"
+     }
+    },
+    {
+     "id": "coral",
+     "label": "Coral",
+     "dark": {
+      "accent": "#FF7F6B"
+     },
+     "light": {
+      "accent": "#C2412D"
+     }
+    },
+    {
+     "id": "violet",
+     "label": "Violet",
+     "dark": {
+      "accent": "#C3A6FF"
+     },
+     "light": {
+      "accent": "#6A3FB5"
+     }
+    },
+    {
+     "id": "teal",
+     "label": "Teal",
+     "dark": {
+      "accent": "#5CD0B3"
+     },
+     "light": {
+      "accent": "#0B7A65"
+     }
+    },
+    {
+     "id": "magenta",
+     "label": "Magenta",
+     "dark": {
+      "accent": "#FF5FC8"
+     },
+     "light": {
+      "accent": "#B0177E"
+     }
+    },
+    {
+     "id": "lime",
+     "label": "Lime",
+     "dark": {
+      "accent": "#C6F05A"
+     },
+     "light": {
+      "accent": "#4F7A00"
+     }
+    },
+    {
+     "id": "gold",
+     "label": "Gold",
+     "dark": {
+      "accent": "#FFD166"
+     },
+     "light": {
+      "accent": "#8A6A00"
+     }
+    }
+   ]
+  },
+  "text_font": {
+   "group": "type",
+   "description": "The font used for words on screen. If a font is not installed on this computer, a plain default is shown in the preview.",
+   "variants": [
+    {
+     "id": "inter",
+     "label": "Inter",
+     "category": "sans",
+     "family": "Inter",
+     "fallbacks": [
+      "Helvetica",
+      "Arial",
+      "DejaVu Sans"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "JetBrains Mono"
+    },
+    {
+     "id": "source_sans",
+     "label": "Source Sans 3",
+     "category": "sans",
+     "family": "Source Sans 3",
+     "fallbacks": [
+      "Source Sans Pro",
+      "DejaVu Sans"
+     ],
+     "title_weight": "SEMIBOLD",
+     "body_weight": "NORMAL",
+     "code_family": "Source Code Pro"
+    },
+    {
+     "id": "ibm_plex_sans",
+     "label": "IBM Plex Sans",
+     "category": "technical",
+     "family": "IBM Plex Sans",
+     "fallbacks": [
+      "DejaVu Sans"
+     ],
+     "title_weight": "SEMIBOLD",
+     "body_weight": "NORMAL",
+     "code_family": "IBM Plex Mono"
+    },
+    {
+     "id": "atkinson",
+     "label": "Atkinson Hyperlegible",
+     "category": "accessible",
+     "family": "Atkinson Hyperlegible",
+     "fallbacks": [
+      "Verdana",
+      "DejaVu Sans"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "JetBrains Mono"
+    },
+    {
+     "id": "merriweather",
+     "label": "Merriweather",
+     "category": "serif",
+     "family": "Merriweather",
+     "fallbacks": [
+      "Georgia",
+      "DejaVu Serif"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "Source Code Pro"
+    },
+    {
+     "id": "patrick_hand",
+     "label": "Patrick Hand",
+     "category": "handwritten",
+     "family": "Patrick Hand",
+     "fallbacks": [
+      "Comic Neue",
+      "DejaVu Sans"
+     ],
+     "title_weight": "NORMAL",
+     "body_weight": "NORMAL",
+     "code_family": "JetBrains Mono"
+    },
+    {
+     "id": "jetbrains_mono",
+     "label": "JetBrains Mono",
+     "category": "monospace",
+     "family": "JetBrains Mono",
+     "fallbacks": [
+      "DejaVu Sans Mono"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "JetBrains Mono"
+    },
+    {
+     "id": "space_grotesk",
+     "label": "Space Grotesk",
+     "category": "geometric",
+     "family": "Space Grotesk",
+     "fallbacks": [
+      "Inter",
+      "DejaVu Sans"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "JetBrains Mono"
+    },
+    {
+     "id": "eb_garamond",
+     "label": "EB Garamond",
+     "category": "serif",
+     "family": "EB Garamond",
+     "fallbacks": [
+      "Georgia",
+      "DejaVu Serif"
+     ],
+     "title_weight": "SEMIBOLD",
+     "body_weight": "NORMAL",
+     "code_family": "Source Code Pro"
+    },
+    {
+     "id": "nunito",
+     "label": "Nunito",
+     "category": "rounded",
+     "family": "Nunito",
+     "fallbacks": [
+      "Source Sans 3",
+      "DejaVu Sans"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "JetBrains Mono"
+    },
+    {
+     "id": "lora",
+     "label": "Lora",
+     "category": "serif",
+     "family": "Lora",
+     "fallbacks": [
+      "Georgia",
+      "DejaVu Serif"
+     ],
+     "title_weight": "BOLD",
+     "body_weight": "NORMAL",
+     "code_family": "Source Code Pro"
+    }
+   ]
+  },
+  "math_font": {
+   "group": "type",
+   "description": "The font used for equations.",
+   "variants": [
+    {
+     "id": "computer_modern",
+     "label": "Computer Modern (default)",
+     "preamble": "",
+     "tex_packages": []
+    },
+    {
+     "id": "latin_modern",
+     "label": "Latin Modern",
+     "preamble": "\\usepackage{lmodern}",
+     "tex_packages": [
+      "lm"
+     ]
+    },
+    {
+     "id": "palatino",
+     "label": "Palatino",
+     "preamble": "\\usepackage{mathpazo}",
+     "tex_packages": [
+      "psnfss"
+     ]
+    },
+    {
+     "id": "times",
+     "label": "Times",
+     "preamble": "\\usepackage{mathptmx}",
+     "tex_packages": [
+      "psnfss"
+     ]
+    },
+    {
+     "id": "utopia",
+     "label": "Utopia",
+     "preamble": "\\usepackage{fourier}",
+     "tex_packages": [
+      "fourier"
+     ]
+    },
+    {
+     "id": "euler",
+     "label": "Euler (like handwriting)",
+     "preamble": "\\usepackage{eulervm}",
+     "tex_packages": [
+      "eulervm"
+     ]
+    },
+    {
+     "id": "cm_bright",
+     "label": "CM Bright (without serifs)",
+     "preamble": "\\usepackage{cmbright}",
+     "tex_packages": [
+      "cmbright",
+      "hfbright"
+     ]
+    }
+   ]
+  },
+  "typography": {
+   "group": "type",
+   "description": "How large the text is: compact, standard, comfortable or large.",
+   "variants": [
+    {
+     "id": "compact",
+     "label": "Compact",
+     "sizes": {
+      "title": 42,
+      "heading": 34,
+      "body": 28,
+      "label": 21,
+      "caption": 18,
+      "math": 36
+     },
+     "line_spacing": 0.85
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "sizes": {
+      "title": 48,
+      "heading": 38,
+      "body": 32,
+      "label": 24,
+      "caption": 22,
+      "math": 42
+     },
+     "line_spacing": 0.9
+    },
+    {
+     "id": "comfortable",
+     "label": "Comfortable",
+     "sizes": {
+      "title": 54,
+      "heading": 42,
+      "body": 34,
+      "label": 27,
+      "caption": 24,
+      "math": 46
+     },
+     "line_spacing": 1.0
+    },
+    {
+     "id": "large",
+     "label": "Large",
+     "sizes": {
+      "title": 62,
+      "heading": 48,
+      "body": 38,
+      "label": 30,
+      "caption": 26,
+      "math": 52
+     },
+     "line_spacing": 1.0
+    },
+    {
+     "id": "lecture_xl",
+     "label": "Extra large, for lectures",
+     "sizes": {
+      "title": 72,
+      "heading": 56,
+      "body": 44,
+      "label": 34,
+      "caption": 30,
+      "math": 60
+     },
+     "line_spacing": 1.05
+    }
+   ]
+  },
+  "border_style": {
+   "group": "border",
+   "description": "A border around the picture. Content stays inside it.",
+   "variants": [
+    {
+     "id": "none",
+     "label": "None",
+     "kind": "none",
+     "inset": 0.0
+    },
+    {
+     "id": "hairline",
+     "label": "Hairline frame",
+     "kind": "rect",
+     "margin": 0.18,
+     "width": 1.5,
+     "corner_radius": 0.0,
+     "inset": 0.35
+    },
+    {
+     "id": "double",
+     "label": "Double frame",
+     "kind": "double",
+     "margin": 0.16,
+     "gap": 0.08,
+     "width": 1.5,
+     "corner_radius": 0.0,
+     "inset": 0.45
+    },
+    {
+     "id": "rounded",
+     "label": "Rounded inset",
+     "kind": "rect",
+     "margin": 0.22,
+     "width": 3.0,
+     "corner_radius": 0.3,
+     "inset": 0.45
+    },
+    {
+     "id": "corners",
+     "label": "Corner brackets",
+     "kind": "corners",
+     "margin": 0.22,
+     "width": 4.0,
+     "length": 0.7,
+     "inset": 0.4
+    },
+    {
+     "id": "dashed",
+     "label": "Dashed frame",
+     "kind": "dashed",
+     "margin": 0.2,
+     "width": 2.0,
+     "dashes": 120,
+     "inset": 0.4
+    },
+    {
+     "id": "letterbox",
+     "label": "Top & bottom bars",
+     "kind": "bars",
+     "height": 0.32,
+     "opacity": 0.9,
+     "inset": 0.4
+    }
+   ]
+  },
+  "margin": {
+   "group": "border",
+   "description": "How much room content keeps from the frame edges (and from a border).",
+   "default": "standard",
+   "variants": [
+    {
+     "id": "minimal",
+     "label": "Minimal",
+     "inset": 0.3
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "inset": 0.5
+    },
+    {
+     "id": "comfortable",
+     "label": "Comfortable",
+     "inset": 0.75
+    }
+   ]
+  },
+  "border_color": {
+   "group": "border",
+   "description": "The colour of the border.",
+   "variants": [
+    {
+     "id": "outline",
+     "label": "Outline",
+     "role": "outline"
+    },
+    {
+     "id": "secondary",
+     "label": "Secondary",
+     "role": "secondary"
+    },
+    {
+     "id": "accent",
+     "label": "Accent",
+     "role": "accent"
+    },
+    {
+     "id": "focus",
+     "label": "Focus",
+     "role": "focus"
+    },
+    {
+     "id": "background_shade",
+     "label": "A shade of the background",
+     "role": "__shade__"
+    }
+   ]
+  },
+  "voice": {
+   "group": "narration",
+   "description": "The English voice. Some voices sound richer, but word highlighting in the subtitles is then approximate.",
+   "variants": [
+    {
+     "id": "us_female_warm",
+     "label": "US female, warm",
+     "language_code": "en-US",
+     "polly": {
+      "voice_id": "Joanna",
+      "engine": "neural",
+      "newscaster": true
+     },
+     "google": {
+      "neural2": "en-US-Neural2-F",
+      "chirp3_hd": "en-US-Chirp3-HD-Aoede"
+     }
+    },
+    {
+     "id": "us_male_steady",
+     "label": "US male, steady",
+     "language_code": "en-US",
+     "polly": {
+      "voice_id": "Matthew",
+      "engine": "neural",
+      "newscaster": true
+     },
+     "google": {
+      "neural2": "en-US-Neural2-D",
+      "chirp3_hd": "en-US-Chirp3-HD-Charon"
+     }
+    },
+    {
+     "id": "us_female_bright",
+     "label": "US female, bright",
+     "language_code": "en-US",
+     "polly": {
+      "voice_id": "Ruth",
+      "engine": "neural",
+      "newscaster": false
+     },
+     "google": {
+      "neural2": "en-US-Neural2-H",
+      "chirp3_hd": "en-US-Chirp3-HD-Leda"
+     }
+    },
+    {
+     "id": "us_male_deep",
+     "label": "US male, deep",
+     "language_code": "en-US",
+     "polly": {
+      "voice_id": "Stephen",
+      "engine": "neural",
+      "newscaster": false
+     },
+     "google": {
+      "neural2": "en-US-Neural2-J",
+      "chirp3_hd": "en-US-Chirp3-HD-Orus"
+     }
+    },
+    {
+     "id": "gb_female",
+     "label": "British female",
+     "language_code": "en-GB",
+     "polly": {
+      "voice_id": "Amy",
+      "engine": "neural",
+      "newscaster": true
+     },
+     "google": {
+      "neural2": "en-GB-Neural2-A",
+      "chirp3_hd": "en-GB-Chirp3-HD-Aoede"
+     }
+    },
+    {
+     "id": "gb_male",
+     "label": "British male",
+     "language_code": "en-GB",
+     "polly": {
+      "voice_id": "Brian",
+      "engine": "neural",
+      "newscaster": false
+     },
+     "google": {
+      "neural2": "en-GB-Neural2-B",
+      "chirp3_hd": "en-GB-Chirp3-HD-Charon"
+     }
+    },
+    {
+     "id": "in_female",
+     "label": "Indian English female",
+     "language_code": "en-IN",
+     "polly": {
+      "voice_id": "Kajal",
+      "engine": "neural",
+      "newscaster": false
+     },
+     "google": {
+      "neural2": "en-IN-Neural2-A",
+      "chirp3_hd": "en-IN-Chirp3-HD-Aoede"
+     }
+    }
+   ]
+  },
+  "speaking_speed": {
+   "group": "narration",
+   "description": "How fast the narrator speaks, and how long it pauses after each sentence.",
+   "variants": [
+    {
+     "id": "slow",
+     "label": "Slow",
+     "rate": 0.9,
+     "sentence_pause_ms": 550,
+     "base_wpm": 150
+    },
+    {
+     "id": "relaxed",
+     "label": "Relaxed",
+     "rate": 0.95,
+     "sentence_pause_ms": 450,
+     "base_wpm": 150
+    },
+    {
+     "id": "natural",
+     "label": "Natural",
+     "rate": 1.0,
+     "sentence_pause_ms": 350,
+     "base_wpm": 150
+    },
+    {
+     "id": "brisk",
+     "label": "Brisk",
+     "rate": 1.08,
+     "sentence_pause_ms": 280,
+     "base_wpm": 150
+    },
+    {
+     "id": "fast",
+     "label": "Fast",
+     "rate": 1.15,
+     "sentence_pause_ms": 220,
+     "base_wpm": 150
+    }
+   ]
+  },
+  "narration_tone": {
+   "group": "narration",
+   "description": "How the script is worded: a friendly teacher, a calm documentary, an energetic host or a storyteller.",
+   "variants": [
+    {
+     "id": "friendly_teacher",
+     "label": "Friendly teacher",
+     "max_sentence_words": 20,
+     "script_rules": "Speak to one learner as 'you'; use 'we' when working things out. One idea per sentence. Name what is on screen before explaining it.",
+     "polly_newscaster": false
+    },
+    {
+     "id": "documentary",
+     "label": "Calm documentary",
+     "max_sentence_words": 24,
+     "script_rules": "Third person, measured and vivid. No questions to the viewer. Let visuals breathe: short sentences between animations.",
+     "polly_newscaster": true
+    },
+    {
+     "id": "energetic",
+     "label": "Energetic",
+     "max_sentence_words": 14,
+     "script_rules": "Short punchy sentences, active verbs, one surprising hook per section. Never more than one exclamation per section.",
+     "polly_newscaster": false
+    },
+    {
+     "id": "formal_academic",
+     "label": "Formal academic",
+     "max_sentence_words": 26,
+     "script_rules": "Precise terminology, define each term once, no slang or contractions. State assumptions before results.",
+     "polly_newscaster": true
+    },
+    {
+     "id": "storyteller",
+     "label": "Storyteller",
+     "max_sentence_words": 22,
+     "script_rules": "Frame each idea as a small story or problem someone faced. Build tension, then reveal the result on screen.",
+     "polly_newscaster": false
+    },
+    {
+     "id": "conversational",
+     "label": "Conversational",
+     "max_sentence_words": 18,
+     "script_rules": "Natural spoken English with contractions. Think aloud, admit where things are tricky, keep jargon out unless shown.",
+     "polly_newscaster": false
+    },
+    {
+     "id": "encouraging",
+     "label": "Encouraging",
+     "max_sentence_words": 16,
+     "script_rules": "Assume a beginner. Praise progress, warn before hard steps, recap after each section in one sentence.",
+     "polly_newscaster": false
+    }
+   ]
+  },
+  "subtitles": {
+   "group": "subtitles",
+   "description": "Show subtitles on the video, or hide them. A separate subtitle file is always saved with the video.",
+   "variants": [
+    {
+     "id": "on",
+     "label": "On",
+     "burn_in": true
+    },
+    {
+     "id": "off",
+     "label": "Off (the subtitle file is still saved)",
+     "burn_in": false
+    }
+   ]
+  },
+  "subtitle_style": {
+   "group": "subtitles",
+   "description": "How the subtitles look: a bar, an outline, a pill, minimal, bold or high contrast. All stay readable on a dark or a light screen.",
+   "variants": [
+    {
+     "id": "clean_bar",
+     "label": "Clean bar",
+     "font_size": 30,
+     "weight": "NORMAL",
+     "text_color": "#FFFFFF",
+     "box": {
+      "color": "#000000",
+      "opacity": 0.62
+     },
+     "outline": null,
+     "max_chars_per_line": 46,
+     "max_lines": 2,
+     "uppercase": false,
+     "corner_radius": 0.08,
+     "padding": 0.18,
+     "highlight_role": "accent"
+    },
+    {
+     "id": "outline",
+     "label": "Outlined",
+     "font_size": 32,
+     "weight": "BOLD",
+     "text_color": "auto",
+     "box": null,
+     "outline": {
+      "color": "auto",
+      "width": 6
+     },
+     "max_chars_per_line": 42,
+     "max_lines": 2,
+     "uppercase": false,
+     "corner_radius": 0.08,
+     "padding": 0.18,
+     "highlight_role": "accent"
+    },
+    {
+     "id": "pill",
+     "label": "Rounded pill",
+     "font_size": 30,
+     "weight": "SEMIBOLD",
+     "text_color": "#FFFFFF",
+     "box": {
+      "color": "#111111",
+      "opacity": 0.85
+     },
+     "outline": null,
+     "max_chars_per_line": 40,
+     "max_lines": 1,
+     "uppercase": false,
+     "corner_radius": 0.3,
+     "padding": 0.22,
+     "highlight_role": "accent"
+    },
+    {
+     "id": "minimal",
+     "label": "Minimal",
+     "font_size": 26,
+     "weight": "NORMAL",
+     "text_color": "auto",
+     "box": null,
+     "outline": null,
+     "max_chars_per_line": 56,
+     "max_lines": 2,
+     "uppercase": false,
+     "corner_radius": 0.08,
+     "padding": 0.18,
+     "highlight_role": "focus"
+    },
+    {
+     "id": "bold_social",
+     "label": "Bold, for phones",
+     "font_size": 40,
+     "weight": "BOLD",
+     "text_color": "auto",
+     "box": null,
+     "outline": {
+      "color": "auto",
+      "width": 8
+     },
+     "max_chars_per_line": 24,
+     "max_lines": 1,
+     "uppercase": true,
+     "corner_radius": 0.08,
+     "padding": 0.18,
+     "highlight_role": "focus"
+    },
+    {
+     "id": "lecture",
+     "label": "Lecture two-line",
+     "font_size": 28,
+     "weight": "NORMAL",
+     "text_color": "#F5F5F5",
+     "box": {
+      "color": "#1A1A1A",
+      "opacity": 0.9
+     },
+     "outline": null,
+     "max_chars_per_line": 52,
+     "max_lines": 2,
+     "uppercase": false,
+     "corner_radius": 0.04,
+     "padding": 0.18,
+     "highlight_role": "accent"
+    },
+    {
+     "id": "high_contrast",
+     "label": "High contrast",
+     "font_size": 34,
+     "weight": "BOLD",
+     "text_color": "#FFFFFF",
+     "box": {
+      "color": "#000000",
+      "opacity": 1.0
+     },
+     "outline": null,
+     "max_chars_per_line": 40,
+     "max_lines": 2,
+     "uppercase": false,
+     "corner_radius": 0.0,
+     "padding": 0.18,
+     "highlight_role": "focus"
+    }
+   ]
+  },
+  "caption_position": {
+   "group": "subtitles",
+   "description": "Where the subtitles sit. Pictures keep clear of that area.",
+   "variants": [
+    {
+     "id": "bottom_center",
+     "label": "Bottom centre",
+     "anchor": "bottom",
+     "x_align": "center",
+     "edge_offset": 0.25,
+     "width_fraction": 0.9,
+     "reserve": 0.14
+    },
+    {
+     "id": "bottom_raised",
+     "label": "Bottom, raised above video player controls",
+     "anchor": "bottom",
+     "x_align": "center",
+     "edge_offset": 0.6,
+     "width_fraction": 0.86,
+     "reserve": 0.18
+    },
+    {
+     "id": "top_center",
+     "label": "Top centre",
+     "anchor": "top",
+     "x_align": "center",
+     "edge_offset": 0.25,
+     "width_fraction": 0.9,
+     "reserve": 0.14
+    },
+    {
+     "id": "lower_left",
+     "label": "Lower-left third",
+     "anchor": "bottom",
+     "x_align": "left",
+     "edge_offset": 0.35,
+     "width_fraction": 0.6,
+     "reserve": 0.15
+    },
+    {
+     "id": "lower_right",
+     "label": "Lower-right third",
+     "anchor": "bottom",
+     "x_align": "right",
+     "edge_offset": 0.35,
+     "width_fraction": 0.6,
+     "reserve": 0.15
+    },
+    {
+     "id": "adaptive",
+     "label": "Adaptive, moves out of the way of the picture",
+     "anchor": "bottom",
+     "x_align": "center",
+     "edge_offset": 0.25,
+     "width_fraction": 0.9,
+     "reserve": 0.0,
+     "avoid_content": true
+    }
+   ]
+  },
+  "word_highlighting": {
+   "group": "subtitles",
+   "description": "How the word being spoken is marked in the subtitles.",
+   "variants": [
+    {
+     "id": "none",
+     "label": "None",
+     "mode": "none"
+    },
+    {
+     "id": "karaoke_fill",
+     "label": "Karaoke fill",
+     "mode": "karaoke"
+    },
+    {
+     "id": "current_color",
+     "label": "Current word colour",
+     "mode": "current_color"
+    },
+    {
+     "id": "underline_current",
+     "label": "Underline current",
+     "mode": "underline"
+    },
+    {
+     "id": "box_current",
+     "label": "Box current",
+     "mode": "box",
+     "box_opacity": 0.35
+    },
+    {
+     "id": "progressive_reveal",
+     "label": "Progressive reveal",
+     "mode": "reveal"
+    },
+    {
+     "id": "dim_past",
+     "label": "Dim spoken words",
+     "mode": "dim_past",
+     "dim_opacity": 0.45
+    }
+   ]
+  }
+ }
+}

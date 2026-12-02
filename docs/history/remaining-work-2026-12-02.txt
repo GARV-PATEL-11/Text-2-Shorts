@@ -1,0 +1,94 @@
+FARADAY: WORK LEFT TO DO (2026-12-02)
+=======================================
+Everything else in fourier-run-notes-2026-12-01.md (F1-F54) and
+fourier-log-review-2026-12-02.md (F55-F82) is fixed and committed on CCW-V02.
+About 30 items are left.
+
+
+1. WAITING ON YOU
+-----------------
+- Rotate the AWS key (F37). It was visible to the run session before the fix.
+  Only you can rotate it.
+- F65, context growth: choose between
+    a) a fresh session at each checkpoint (cheaper, but it forgets
+       instructions you gave in chat), or
+    b) keeping one session.
+- Cost policy: may planner revision passes run on Sonnet instead of Opus?
+  That would cut the biggest cost (76% of spend is Opus).
+- Should read-only "python3 -c" commands run without a prompt?
+
+
+2. VIDEO AND MEDIA (Phase 2)
+----------------------------
+- F53  "final" runs as a server background job with progress, not inside a
+       console turn.
+- Faster joining. The joining step re-encodes 1440p120 video twice (about
+       14 min). One pass would roughly halve that.
+- F6   Generative Polly voices give no word timings: estimate them from the
+       audio length, and warn in the voice picker.
+- F50  Work out the subtitle band from the line count, then allow two-line
+       subtitles again.
+- Silences warning: name the timestamp and clip of each silence of 2.5 s or
+       more.
+- F44  Stop Manim's pypi.org version check on every render.
+
+
+3. WORKFLOW CORRECTNESS (Phase 4)
+---------------------------------
+- F36  A change you request after a plan passed gets its own critic round,
+       so a refactor is never left unchecked.
+- F32  (remaining) Store usage per account, and refresh the website's account
+       after you switch.
+- F28  One speaking rate for the script, the plans and the voice (three
+       different values today).
+- F29/F19  Stage status shown during normal progress is misleading
+       ("requires refactoring" while scenes are still being planned).
+- F20  The approval record should name the account and the message that
+       authorised it.
+- F23  "validate" logs which rules failed.
+- F16/F14  Put the outline rules into the references; the exact
+       sentence-count rule becomes a warning.
+- F34/F68  Write task briefs to files, add section views, and keep plan.json
+       under the 25k-token read limit.
+
+
+4. THROUGHPUT (Phase 5)
+-----------------------
+- F33  Run each scene's plan critic alongside the next scene's planner.
+- F48  Each scene runs its own pipeline through preview, with per-scene
+       "voice".
+- F52  A narration-wording path: re-review only the changed sentences, then
+       one combined approval.
+
+
+5. SMALLER ITEMS (deferred, low impact now)
+-------------------------------------------
+- F61  Restarts sign you out.
+- F26  (remaining) Free a dead prompt's slot right away. F55 removed the cause.
+- F47  (remaining) Show which fields changed when CP2 is refused. F69 fixed
+       the cause.
+- F64  One large file write returned an invalid reply; it needs reproducing.
+- F82  Check whether the critics' pass scores are meant to differ.
+- F62/F63/F81  Console cosmetics.
+- F11, F7, F3, F15, F4, F5  Log noise, an empty preflight field, leftover
+       files in the run folder, the frontend bundle size, dependency warnings.
+- F35  The template's frame setting does nothing yet.
+
+
+6. CHECK ON THE NEXT LIVE RUN
+-----------------------------
+- The voice tool runs on the host (F37).
+- Prompts per hour, and no 300 s aborts (F55, F51).
+- No commands prefixed with "cd", and files are written with Write or Edit
+  (F51, F22).
+- No home-made launchers (F10).
+- Spend matches Claude Code's own figure (F27).
+- One critic round per CP1 reply (F25).
+- Failed calls appear in the log (F73).
+- Polls stay fast during the final render (F56, F57).
+
+
+SUGGESTED NEXT
+--------------
+F53 and the faster joining. They address the slowest part left (the final
+render) and the server freezing during it.

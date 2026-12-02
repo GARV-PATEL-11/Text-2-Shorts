@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "description": "Standing preferences applied at every stage (preferences.json in the run; copied from the repo root's\npreferences.json, if any, by `text-2-shorts new`).",
+  "properties": {
+    "tone": {
+      "default": "",
+      "description": "tone of voice for the script, e.g. 'warm, playful'",
+      "title": "Tone",
+      "type": "string"
+    },
+    "pause_ms": {
+      "default": 600,
+      "description": "length of a [pause]",
+      "maximum": 2000,
+      "minimum": 200,
+      "title": "Pause Ms",
+      "type": "integer"
+    },
+    "confirm_each_scene": {
+      "default": false,
+      "description": "ask the user before each scene's production starts",
+      "title": "Confirm Each Scene",
+      "type": "boolean"
+    },
+    "quality_threshold": {
+      "anyOf": [
+        {
+          "maximum": 100,
+          "minimum": 50,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "unset: only basic issues send a plan or video back (good and great are suggestions); a number: the critique score (0\u2013100) must reach it too",
+      "title": "Quality Threshold"
+    }
+  },
+  "title": "Preferences",
+  "type": "object"
+}

@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": ["Bash(text-2-shorts:*)", "Bash(./check:*)", "Bash(ls:*)", "Bash(ffprobe:*)", "Bash(ffmpeg:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)", "Bash(sed -n:*)", "Read(//tmp/**)", "mcp__faraday__voice"],
+    "deny": ["Read(~/.aws/**)", "Read(~/.ssh/**)", "Read(~/.config/gcloud/**)", "Read(~/.netrc)", "Read(**/.env)"]
+  },
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true,
+    "excludedCommands": ["text-2-shorts accept", "text-2-shorts final"],
+    "filesystem": {
+      "allowWrite": ["~/.cache/manim", "~/.cache/text-2-shorts/manim-media", "~/.cache/fontconfig"],
+      "denyRead": ["~/.aws", "~/.ssh", "~/.config/gcloud", "~/.netrc", "./.env"]
+    },
+    "network": { "allowedDomains": [] }
+  }
+}
