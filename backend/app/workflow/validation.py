@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import video_settings
 from pydantic import ValidationError
 from schemas.outline_models.approaches import stage_order
 from schemas.outline_models.base_outline import VideoOutline
@@ -275,10 +276,36 @@ def clip_problems(run: Path, plan: ScenePlan, clip: ClipPlan) -> list[str]:
         w for w in clip.narration.split() if w != narration.PAUSE
     ]:
         errors.append(f"{clip.clip_id} ssml must speak exactly the clip's narration (add tags, never change words)")
+    errors += layout_problems(plan, clip)
     if clip.transition_out.style != "cut" and clip.transition_out.seconds > VOICE_LEAD_IN_SECONDS:
         errors.append(
             f"{clip.clip_id} transition_out lasts {clip.transition_out.seconds}s: at most {VOICE_LEAD_IN_SECONDS}s, "
             "so it covers only the silent lead-in and hold, never the voice"
+        )
+    return errors
+
+
+def layout_problems(plan: ScenePlan, clip: ClipPlan) -> list[str]:
+    """The clip's layout against the standard (references/layout-standards.md, from video_settings): a known pattern,
+    every object in a zone the pattern uses (TITLE always: the scene's title is held), a BRIDGE opening every scene
+    after s01, and no fade or crossfade while objects carry into the next clip (LG1, LG2, LG6, LG7)."""
+    if clip.layout is None:
+        return [f"{clip.clip_id}: layout missing: name its pattern and each object's zone (layout-standards.md)"]
+    patterns, errors = video_settings.PATTERNS, []
+    if clip.layout.pattern not in patterns:
+        return [f"{clip.clip_id}: unknown pattern {clip.layout.pattern}; one of {', '.join(patterns)}"]
+    allowed = {"TITLE", *patterns[clip.layout.pattern]["zones"]}
+    errors += [
+        f"{clip.clip_id}: {name} in {zone}: pattern {clip.layout.pattern} uses {', '.join(sorted(allowed))}"
+        for name, zone in clip.layout.zones.items()
+        if zone not in allowed
+    ]
+    if plan.index > 1 and clip.index == 1 and clip.layout.pattern != "BRIDGE":
+        errors.append(f"{clip.clip_id}: from s02 a scene opens with a BRIDGE clip (explored -> now), not {clip.layout.pattern}")
+    if clip.transition_out.style != "cut" and clip.exit.persistent_objects:
+        errors.append(
+            f"{clip.clip_id}: transition_out {clip.transition_out.style} while {clip.exit.persistent_objects} carries "
+            "into the next clip: a fade would blink them; use a cut"
         )
     return errors
 

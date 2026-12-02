@@ -184,7 +184,7 @@ def approved_outline(run, script_scene_seconds):
 
 def described(names):
     """A continuity state whose objects are described, so a clip can rebuild them when built alone."""
-    return {"persistent_objects": list(names), "descriptions": {name: f"Text '{name}' at top_center" for name in names}}
+    return {"persistent_objects": list(names), "descriptions": {name: f"Text '{name}' in MAIN" for name in names}}
 
 
 def make_plan(script, number, clip_count=1, exits=None) -> dict[str, Any]:
@@ -205,6 +205,8 @@ def make_plan(script, number, clip_count=1, exits=None) -> dict[str, Any]:
             "entry": described(exits[i - 2] if i > 1 else []),
             "exit": described(exits[i - 1]),
             "est_seconds": 2,
+            "layout": {"pattern": "BRIDGE" if number > 1 and i == 1 else "FOCUS",
+                       "zones": {name: "MAIN" for name in exits[i - 1]}},
         }
         for i in range(1, clip_count + 1)
     ]
@@ -213,8 +215,8 @@ def make_plan(script, number, clip_count=1, exits=None) -> dict[str, Any]:
         "index": number,
         "title": scene["title"],
         "objective": "o",
-        "composition": "title TOP_STRIP, diagram MAIN_CANVAS",
-        "transition_in": "" if number == 1 else "recap image",
+        "composition": "title TITLE, diagram MAIN",
+        "transition_in": "" if number == 1 else "BRIDGE card: the previous topic -> this one",
         "clips": clips,
     }
     return {**plan, "execution_plan": execution_plan_for(plan)}

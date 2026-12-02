@@ -132,7 +132,7 @@ VP11. For graphs and equations, state how they first appear, what changes,
       and what the final state shows.
 VP12. Include at least one reinforcement moment: the segment's core idea
       shown a second way (a side-by-side comparison, a worked instance,
-      or a before/after panel).
+      or a before/after panel; side by side = the COMPARE layout).
 
 What can be drawn
 VP13. Describe only things that can be drawn with simple shapes, arrows,

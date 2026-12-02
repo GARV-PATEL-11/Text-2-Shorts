@@ -41,9 +41,9 @@ Rules for plan.json (the gate checks the starred ones)
 4. *Continuity: clip N+1's entry = clip N's exit. The first clip's entry and the last clip's exit are empty: each
    scene renders separately (D1). Describe every object carried into the next clip in `descriptions` (type, text
    or LaTeX, colour role, size token), so a clip run alone re-creates it.
-5. Positions use the director's zones only: TOP_STRIP, MAIN_CANVAS, SIDE_PANEL, BOTTOM_BAR, CENTER, FULL_SCREEN.
+5. Positions use the zones of `references/layout-standards.md` only, and each clip names one pattern (its budget).
 6. *color_roles: one colour role per math symbol and recurring object; reuse earlier scenes' roles exactly.
-7. Screen budget: at most 2 text blocks and 1 diagram at once (rule L9); nothing moves during a [pause].
+7. Screen budget: the clip's pattern decides (layout-standards.md); nothing moves during a [pause].
 8. Ids: clip_id = scene_id + "c" + two-digit index (s02c01, …); index starts at 1. `manim_topics`: leave empty.
 9. The script scene's `on_screen_text` must appear in a clip (visual_intent, beats or on_screen_math); its
    `animations`, `audio_requirements` and `transition_requirements` shape the events, SSML and transition_in.

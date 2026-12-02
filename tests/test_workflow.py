@@ -1404,7 +1404,7 @@ def test_a_scene_is_planned_as_a_skeleton_then_clip_by_clip_each_through_its_cri
 
 def test_a_clip_transition_stays_inside_the_silent_lead_in_and_the_scene_ends_on_a_cut(tmp_path):
     script = approved_script_run(tmp_path, 30, 30)
-    plan = make_plan(script, 1, clip_count=2, exits=[["eq"], []])
+    plan = make_plan(script, 1, clip_count=2)  # nothing carries over: a crossfade is allowed (layout rule LG7)
     plan["clips"][0]["transition_out"] = {"style": "crossfade", "seconds": 0.3}
     write_json_file(tmp_path / "scenes" / "s01" / "plan.json", plan)
     assert validation.validate_plan(tmp_path, "s01") == []

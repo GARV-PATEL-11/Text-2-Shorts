@@ -13,7 +13,7 @@ class ContinuityState(Strict):
 
     persistent_objects: list[str] = Field(default_factory=list, description="registry names that must be visible")
     object_positions: dict[str, str] = Field(
-        default_factory=dict, description="name → semantic zone, e.g. 'eq_main': 'top_center'"
+        default_factory=dict, description="name → zone (references/layout-standards.md), e.g. 'eq_main': 'SIDE'"
     )
     descriptions: dict[str, str] = Field(
         default_factory=dict,
@@ -36,6 +36,14 @@ class SceneTransition(Strict):
     style: Literal["cut", "fade", "crossfade"] = "cut"
     seconds: float = Field(0.5, ge=0, le=2)
     color: str | None = None
+
+
+class ClipLayout(Strict):
+    """The clip's layout (references/layout-standards.md): its pattern and the zone of each object it shows. The plan
+    validator checks the names against backend/templates/video_settings.py (PATTERNS, the zones)."""
+
+    pattern: str = Field(..., description="TITLE_CARD, BRIDGE, FOCUS, EXPLAIN, COMPARE, FLOW, GRAPH, DERIVATION, SUMMARY")
+    zones: dict[str, str] = Field(default_factory=dict, description="object name → zone (TITLE, MAIN, SIDE, …)")
 
 
 class ClipPlan(Strict):
@@ -63,6 +71,7 @@ class ClipPlan(Strict):
         description="into the next clip, applied at assembly; the last clip's is a cut (the scene boundary is the "
         "template's)",
     )
+    layout: ClipLayout | None = Field(None, description="its pattern and each object's zone (required by the validator)")
     manim_topics: list[str] = Field(
         default_factory=list,
         description="extra Manim reference files to load; usually empty, since the three reference files "
@@ -79,10 +88,10 @@ class ScenePlan(Strict):
         ..., min_length=1, description="layout zones and the main visual elements of the scene, 2–4 sentences"
     )
     transition_in: str = Field(
-        "", description="how the scene opens from the previous scene's final image; empty for the first scene"
+        "", description="its BRIDGE card: what the previous scene explored -> what this one does; empty for s01"
     )
     clips: list[ClipPlan] = Field(..., min_length=1, max_length=8)
-    color_roles: dict[str, str] = Field(default_factory=dict, description="semantic role → Manim color constant")
+    color_roles: dict[str, str] = Field(default_factory=dict, description="symbol or object → template colour role")
     execution_plan: str = Field(
         "",
         description="the Visual Director's Scene Execution Plan: its tagged sections <SCENE_OVERVIEW> … "

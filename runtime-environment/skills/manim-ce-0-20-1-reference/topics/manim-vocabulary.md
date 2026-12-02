@@ -110,7 +110,7 @@ V10. Choose by intent (PART 2). When two names fit, PREFER the one
 |-------------------------------------|------------------------------------|--------------------------------|
 | Show a word or label                | Text                               | MarkupText (styled spans)      |
 | Show an equation                    | MathTex                            | Tex (prose + math)             |
-| Show a heading                      | Title                              | Text                           |
+| Show a heading                      | self.title(...) (scene title)      | Title (places itself, ignores zones) |
 | Show a list revealed step by step   | BulletedList                       | VGroup of Text + arrange       |
 | Show code                           | Code                               | -                              |
 | Draw a shape onto the screen        | Create                             | DrawBorderThenFill (filled)    |

@@ -14,7 +14,7 @@
       "additionalProperties": {
         "type": "string"
       },
-      "description": "name \u2192 semantic zone, e.g. 'eq_main': 'top_center'",
+      "description": "name \u2192 zone (references/layout-standards.md), e.g. 'eq_main': 'SIDE'",
       "title": "Object Positions",
       "type": "object"
     },

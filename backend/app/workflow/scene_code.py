@@ -3,7 +3,7 @@
 Prompt text lives in Markdown files; this module only loads and fills them (tokens with str.replace, never .format:
 plans and references contain literal braces).
 
-    references/codegen-system.md            role, tables, rules CG1-CG13, checks X1-X12 (the scene-builder reads it)
+    references/codegen-system.md            role, tables, rules CG1-CG13, checks X1-X13 (the scene-builder reads it)
     manim-vocabulary.md, manim-construction-patterns.md, manim-common-mistakes.md   (the Manim reference skill)
     references/codegen-task.md              the task + inputs, printed by `text-2-shorts task . sNN`
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import re
+import json
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -135,7 +136,9 @@ def prepare_scene(run: Path, scene_id: str) -> str:
     scene_directory = run / "scenes" / scene_id
     work = scene_directory / "work"
     work.mkdir(parents=True, exist_ok=True)
-    shutil.rmtree(work / "checks", ignore_errors=True)
+    if (work / "checks").is_dir():  # keep what the last checks found: a rebuild starts from it, not from scratch
+        shutil.rmtree(work / "checks.last", ignore_errors=True)
+        (work / "checks").rename(work / "checks.last")
     accepted = scene_directory / CODE_FILE
     if accepted.exists() and not (work / CODE_FILE).exists():
         shutil.copy(accepted, work / CODE_FILE)  # a rebuild starts from the accepted version
@@ -177,6 +180,7 @@ def prepare_scene(run: Path, scene_id: str) -> str:
         "Accuracy notes (verified): "
         + ("; ".join(note for clip in plan.clips for note in review_notes(run, scene_id, clip.clip_id)) or "none"),
         f"Previous attempt: {'scene_code.py exists in the work folder: start from it' if (work / CODE_FILE).exists() else 'none'}",
+        f"Last checks (checks.last/): {last_findings(work / 'checks.last')}",
     ]
     return build_user_prompt(
         CodegenInput(
@@ -188,6 +192,17 @@ def prepare_scene(run: Path, scene_id: str) -> str:
             work_folder=str(work),
         )
     )
+
+
+def last_findings(folder: Path) -> str:
+    """What the previous ./check runs found, per gate: the rebuild fixes these first (the iterative loop)."""
+    found = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        data = json.loads(path.read_text())
+        codes = [f"{f.get('severity', '')} {f.get('code', '')}" for f in data.get("findings", []) if f.get("severity") == "ERROR" or f.get("code")]
+        if codes or data.get("error"):
+            found.append(f"{path.stem}: " + (", ".join(sorted(set(codes))) or str(data["error"])[:200]))
+    return "; ".join(found) or "none"
 
 
 def accept_scene(run: Path, scene_id: str) -> ClipBuild:

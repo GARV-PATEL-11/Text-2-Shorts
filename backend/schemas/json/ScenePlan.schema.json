@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "ClipLayout": {
+      "additionalProperties": false,
+      "description": "The clip's layout (references/layout-standards.md): its pattern and the zone of each object it shows. The plan\nvalidator checks the names against backend/templates/video_settings.py (PATTERNS, the zones).",
+      "properties": {
+        "pattern": {
+          "description": "TITLE_CARD, BRIDGE, FOCUS, EXPLAIN, COMPARE, FLOW, GRAPH, DERIVATION, SUMMARY",
+          "title": "Pattern",
+          "type": "string"
+        },
+        "zones": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "object name \u2192 zone (TITLE, MAIN, SIDE, \u2026)",
+          "title": "Zones",
+          "type": "object"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "title": "ClipLayout",
+      "type": "object"
+    },
     "ClipPlan": {
       "additionalProperties": false,
       "properties": {
@@ -90,6 +114,18 @@
           "$ref": "#/$defs/SceneTransition",
           "description": "into the next clip, applied at assembly; the last clip's is a cut (the scene boundary is the template's)"
         },
+        "layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClipLayout"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its pattern and each object's zone (required by the validator)"
+        },
         "manim_topics": {
           "description": "extra Manim reference files to load; usually empty, since the three reference files (manim-construction-patterns, manim-vocabulary, manim-common-mistakes) are in every clip task",
           "items": {
@@ -127,7 +163,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "name \u2192 semantic zone, e.g. 'eq_main': 'top_center'",
+          "description": "name \u2192 zone (references/layout-standards.md), e.g. 'eq_main': 'SIDE'",
           "title": "Object Positions",
           "type": "object"
         },
@@ -252,7 +288,7 @@
     },
     "transition_in": {
       "default": "",
-      "description": "how the scene opens from the previous scene's final image; empty for the first scene",
+      "description": "its BRIDGE card: what the previous scene explored -> what this one does; empty for s01",
       "title": "Transition In",
       "type": "string"
     },
@@ -269,7 +305,7 @@
       "additionalProperties": {
         "type": "string"
       },
-      "description": "semantic role \u2192 Manim color constant",
+      "description": "symbol or object \u2192 template colour role",
       "title": "Color Roles",
       "type": "object"
     },

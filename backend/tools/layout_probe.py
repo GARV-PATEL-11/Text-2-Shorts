@@ -97,18 +97,18 @@ def main():
     config.media_dir = str(Path.home() / ".cache" / "text-2-shorts" / "manim-media")
     config.disable_caching = True
     config.verbosity = "ERROR"
-    half_safe_width, half_safe_height = (
-        config.frame_width / 2 - arguments.margin,
-        config.frame_height / 2 - arguments.margin,
-    )
-
     look = json.loads(os.environ.get("TEXT_2_SHORTS_LOOK") or "null")  # the template: subtitles take a bottom band
+    layout = (look or {}).get("layout") or {}  # video_settings.layout: the margin, bands and zones every stage uses
+    margin = layout.get("inset", arguments.margin)  # the template's margin preset, the same the brief states
+    brand_top = layout.get("brand_band_y")  # content stays below the Faraday mark
+    half_safe_width, half_safe_height = config.frame_width / 2 - margin, config.frame_height / 2 - margin
     subtitles = (look or {}).get("subtitles") or {}
+    band = layout.get("subtitle_band")
     subtitle_top = (
-        -config.frame_height / 2 + subtitles["position"]["reserve"] * config.frame_height
+        (band[1] if band else -config.frame_height / 2 + subtitles["position"]["reserve"] * config.frame_height)
         if subtitles.get("on") and subtitles["position"]["anchor"] == "bottom"
         else None
-    )  # same band as look_renderer.safe_area keeps free
+    )
 
     findings, timeline, elapsed_seconds = [], [], 0.0
     original_play = Scene.play
@@ -118,8 +118,8 @@ def main():
         if frame is not None:
             center_x, center_y = frame.get_center()[:2]
             half_width, half_height = (
-                frame.width / 2 - arguments.margin * frame.width / config.frame_width,
-                frame.height / 2 - arguments.margin * frame.height / config.frame_height,
+                frame.width / 2 - margin * frame.width / config.frame_width,
+                frame.height / 2 - margin * frame.height / config.frame_height,
             )
         else:
             center_x, center_y, half_width, half_height = 0.0, 0.0, half_safe_width, half_safe_height
@@ -162,18 +162,27 @@ def main():
                         "bbox": [round(x, 2) for x in box],
                     }
                 )
-            if (
-                type(mobject).__name__ in TEXT_CLASS_NAMES
-                and (box[3] - box[1]) < arguments.min_text_height
-                and max_opacity(mobject) > 0.05
-            ):
+            if brand_top is not None and not zoomed and box[3] > brand_top + 1e-3:
+                findings.append(
+                    {
+                        "severity": "ERROR",
+                        "code": "IN_BRAND_BAND",
+                        "t": round(elapsed_seconds, 2),
+                        "event": label,
+                        "mobject": name,
+                        "bbox": [round(x, 2) for x in box],
+                    }
+                )
+        for leaf in [leaf for mobject in visible_mobjects for leaf in text_leaves(mobject)]:  # text inside groups too
+            leaf_box = bounding_box(leaf)
+            if leaf_box and (leaf_box[3] - leaf_box[1]) < arguments.min_text_height and max_opacity(leaf) > 0.05:
                 findings.append(
                     {
                         "severity": "WARN",
                         "code": "TINY_TEXT",
                         "t": round(elapsed_seconds, 2),
                         "event": label,
-                        "mobject": name,
+                        "mobject": type(leaf).__name__,
                     }
                 )
         text_leaves_shown = [

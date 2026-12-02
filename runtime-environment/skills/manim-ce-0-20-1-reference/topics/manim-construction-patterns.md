@@ -134,11 +134,13 @@
 ## PART 2. LAYOUT RULES
 
 ```text
-L1. NEVER hardcode coordinates such as (5.3, 2.1, 0). Define zones as
-    fractions of the frame radii:
-        TITLE_ZONE = UP * config.frame_y_radius * 0.75
-        MAIN_ZONE  = ORIGIN
-        LEFT_ZONE  = LEFT * config.frame_x_radius * 0.5
+L1. NEVER hardcode coordinates such as (5.3, 2.1, 0) or compute them
+    from config.frame_*. Put content in the template's zones with the
+    harness helpers (references/layout-standards.md; boxes in the
+    TEMPLATE brief):
+        title = self.title("...")          # TITLE, once per scene
+        self.place(diagram, "MAIN_NARROW")
+        self.place(formula, "SIDE", align="top")
 L2. MUST pass a named buffer from 1.3 for every buff argument.
     NEVER write values such as buff=0.37.
 L3. PREFER next_to() for placing one object relative to another.
@@ -146,36 +148,34 @@ L4. MUST place sibling objects with arrange() or arrange_in_grid().
     NEVER position each child of a group by hand.
 L5. MUST follow this order: build -> arrange children -> place group.
     Arranging after placing moves the group off its intended spot.
-L6. MUST keep every object inside the safe area (1.1), not just the
-    frame. If an object is too wide, shrink it:
-        mob.scale_to_fit_width(config.frame_width - 2 * MED_LARGE_BUFF)
+L6. MUST keep every object inside its zone, so inside the safe area:
+    self.place(mob, zone) and self.fit(mob, zone) shrink it to fit.
 L7. PREFER scale_to_fit_* over stretch_to_fit_* for text and equations.
     Stretching distorts glyphs.
 L8. MUST copy() an object before changing it when its original form is
     still needed later.
-L9. At most 2 text blocks and 1 diagram on screen at once. FadeOut what
-    the narration has left behind.
-L10. Keep a Text line under about 40 characters; split longer ones with
+L9. The clip's pattern sets how many text blocks and diagrams may be
+    on screen (layout-standards.md). FadeOut what the narration has
+    left behind.
+L10. Keep a Text line within its zone's characters (layout-standards.md); split longer ones with
     Paragraph or two Text objects arranged DOWN (Text never wraps).
 ```
 
-Checked example (L1-L6; colors are the Standard template's roles):
+Checked example (L2-L5; colors are the Standard template's roles). In scene code the
+group would then go to its zone with self.place(group, "MAIN") (L1); this
+standalone example only builds and arranges:
 
 ```python
 from manim import *
 
-TEXT, GIVEN, DERIVED = "#FFFFFF", "#58C4DD", "#83C167"
+GIVEN, DERIVED = "#58C4DD", "#83C167"
 
 
 class CardLayout(Scene):
     def construct(self):
-        title = Text("Pythagoras", font_size=44, color=TEXT).to_edge(UP)
         tri = Polygon(LEFT * 2 + DOWN, RIGHT * 2 + DOWN, LEFT * 2 + UP * 1.5, color=GIVEN)
         eq = MathTex(r"a^2 + b^2 = c^2", color=DERIVED)
-        group = VGroup(tri, eq).arrange(DOWN, buff=MED_LARGE_BUFF).next_to(title, DOWN, buff=MED_LARGE_BUFF)
-        if group.width > config.frame_width - 1:
-            group.scale_to_fit_width(config.frame_width - 1)
-        self.play(FadeIn(title), run_time=0.5)
+        group = VGroup(tri, eq).arrange(DOWN, buff=MED_LARGE_BUFF)  # build -> arrange -> place (L5)
         self.play(Create(tri), Write(eq), run_time=1.5)
         self.wait(0.5)
 ```
@@ -185,7 +185,7 @@ class CardLayout(Scene):
 ```text
 A1. Use .animate only to change a property of an object already on
     screen: position, color, scale, opacity.
-        self.play(mob.animate.shift(UP).set_color(TPL.highlight))
+        self.play(mob.animate.shift(UP).set_color(TPL.focus))
 A2. MUST use an Animation class to make an object appear or disappear:
         Create, Write, FadeIn, FadeOut, DrawBorderThenFill,
         GrowFromCenter, Uncreate
@@ -255,9 +255,9 @@ C5. MUST set a template color explicitly on every visible object,
     WHITE), which is not a template color.
 C6. MUST pass template colors into composite objects through their
     style arguments, because their sub-parts have their own defaults:
-        Axes(..., axis_config={"color": TPL.stroke})
-        NumberPlane(..., background_line_style={"stroke_color": TPL.grid})
-C7. Assign colors by role (text, accent, highlight, fill, stroke, ...)
+        Axes(..., axis_config={"color": TPL.outline})   # or self.axes(...)
+        NumberPlane(..., background_line_style={"stroke_color": TPL.dim})
+C7. Assign colors by role (text, focus, given, derived, accent, outline, dim, ...)
     using the template's role names. Use one role per meaning across the
     whole scene. If the scene needs a role the template lacks, reuse the
     closest existing role. NEVER invent one.
@@ -357,7 +357,7 @@ S5. NEVER render with the manim command. Check with ./check in the
 
 | Wrong                                  | Right                                      | Rule |
 |----------------------------------------|--------------------------------------------|------|
-| mob.move_to([5.3, 2.1, 0])             | mob.move_to(TITLE_ZONE)                    | L1   |
+| mob.move_to([5.3, 2.1, 0])             | self.place(mob, "MAIN")                    | L1   |
 | a.next_to(b, RIGHT, buff=0.37)         | a.next_to(b, RIGHT, buff=MED_SMALL_BUFF)   | L2   |
 | a.move_to(p1); b.move_to(p2)  (row)    | VGroup(a, b).arrange(RIGHT)                | L4   |
 | mob.stretch_to_fit_width(10)  (text)   | mob.scale_to_fit_width(10)                 | L7   |
@@ -365,7 +365,7 @@ S5. NEVER render with the manim command. Check with ./check in the
 | self.play(mob.animate.rotate(PI))      | self.play(Rotate(mob, PI))                 | A3   |
 | Text("Hi", color=YELLOW)               | Text("Hi", color=TPL.accent)               | C2   |
 | Text("Hi")   (no color set)           | Text("Hi", color=TPL.text)                 | C5   |
-| Axes()       (default colors)          | Axes(axis_config={"color": TPL.stroke})    | C6   |
+| Axes()       (default colors)          | Axes(axis_config={"color": TPL.outline})   | C6   |
 | Rectangle(width=14.3, height=8)  (bg)  | nothing: the harness draws the background  | C8   |
 | self.camera.background_color = ...     | nothing: the harness draws the background  | C8   |
 | MathTex("y=mx+c", substrings_to_isolate=["m"])[1] | eq.get_part_by_tex("m")        | T3   |
@@ -425,8 +425,8 @@ P5.  CONTINUITY. Objects live on self (self.eq, self.axes), built in
      helpers before the clip ends. PREFER ReplacementTransform so the
      attribute matches what is on screen (A8). Return a highlighted
      object to its role's colour unless the plan says it stays.
-P6.  BEATS (optional). self.beat(n) where beat n's animation starts
-     lets the sync report compare it with the voice.
+P6.  BEATS (required). self.beat(n) where beat n's animation starts;
+     ./check fails a clip marking fewer beats than planned.
 P7.  LENGTH. Clip N lasts exactly its CLIP_TIMINGS length = 0.3 s
      visual lead-in + narration audio + at least 0.8 s hold; the voice
      starts at 0.3 s. Keep a CLIP_N_SECONDS constant per clip and a
@@ -436,8 +436,8 @@ P7.  LENGTH. Clip N lasts exactly its CLIP_TIMINGS length = 0.3 s
 P8.  SYNC. One visual event per narration phrase: start it when the
      phrase starts (CLIP_TIMINGS gives the times), hold (self.wait)
      while it is still spoken. Never run two unrelated animations
-     under one sentence. A formula being explained stays on screen 2 s
-     or more after it finishes writing. rate_func: smooth (default)
+     under one sentence. Hold each element at least its minimum reading
+     time (layout-standards.md), longer when the visual needs it. rate_func: smooth (default)
      for reveals, linear for tracing and plotting, there_and_back for
      pulses.
 P9.  LOOK. Colours, font and sizes only from TEMPLATE: COLOUR ROLES

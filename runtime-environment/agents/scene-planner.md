@@ -28,7 +28,9 @@ MODE (the session says which; the target is the scene or the clip):
 - clip write: that clip's block under its header, then its `visual_intent`, `beats`, `ssml` and `transition_out`;
   touch no other clip.
 - refactor and request (skeleton or clip): skip plan-task and the reading list. Read plan.json, the last critique
-  round or the request, critique-protocol.md §5, and only the reference an issue names.
+  round or the request, critique-protocol.md §5, and only the reference an issue names. Then re-run checks K1-K14
+  (visual-director-output-spec.md, visual-director-clip-spec.md) on every clip you changed, and reply per issue:
+  resolved, or declined and why.
 - refactor: fix the issues of the last critique round as critique-protocol.md §5 says. Fix every basic (P-B…)
   issue, then every good (P-G…) issue, and a great (P-X…) issue only when it is cheap and safe. Use the smallest
   change for each, in the execution plan first and then in the fields derived from it; keep the round's

@@ -28,9 +28,9 @@ how it is spoken, and whether the scene-builder can build it without guessing. C
 | P-B4 | sync | SSML gives each animation its time (a sized `<break>` where it must finish first); 4–20 s of narration per clip. |
 | P-B5 | constructability | Every object, animation and method exists in Manim 0.20.1 (checked with `doc`). Every `on_screen_math` string is valid LaTeX. |
 | P-B6 | constructability | Contracts chain: entry = previous exit; first entry and last exit empty; carried objects in `descriptions`. |
-| P-B7 | design | Fits the frame: at most 2 text blocks and 1 diagram, no overlap, nothing within 0.5 units of an edge. |
+| P-B7 | design | Layout (`layout-standards.md`): the clip names a pattern within its budget, every object a zone; no overlap. |
 | P-B8 | design | Colour roles and SYMBOL COLORS are kept: each symbol has one colour role for the whole video. |
-| P-B9 | design | From s02, `transition_in` rebuilds the previous scene's final image (D19), then clears it into this scene. |
+| P-B9 | design | From s02, clip 1 is a BRIDGE (explored → now), timed to the spoken bridge, then cleared. |
 
 **Good to have (G): expected quality.**
 | Id | Aspect | The need |
