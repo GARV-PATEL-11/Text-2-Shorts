@@ -117,7 +117,8 @@ PREPARING = {"brief.json", "topics.md", "content.md", "template.json", "preferen
 def status_text(tool: str, tool_input: dict) -> str | None:
     """A tool call as a person sees it, or None when it is just looking around (reads, searches, `next`)."""
     if tool in ("Agent", "Task"):
-        return AGENT_STATUS.get(str(tool_input.get("subagent_type", "")), "Working…")
+        kind = str(tool_input.get("subagent_type", "")).rsplit(":", 1)[-1]  # plugin agents: "<plugin>:scene-builder"
+        return AGENT_STATUS.get(kind, "Working…")
     if tool == "mcp__faraday__voice":
         return "Recording the narration…"
     if tool == "Bash":

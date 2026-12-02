@@ -402,7 +402,8 @@ def test_the_page_sees_progress_and_results_never_commands_output_or_figures(tmp
 
     at = "2026-12-02T12:00:00"
     entry = lambda role, text="", **more: ConsoleEntry(at=at, role=role, text=text, **more)
-    agent = lambda kind: entry("tool", "Agent", tool="Agent", input={"subagent_type": kind})
+    agent = lambda kind: entry("tool", "Agent", tool="Agent",
+                               input={"subagent_type": f"text-2-shorts-runtime-environment:{kind}"})  # as Claude Code names them
     bash = lambda command: entry("tool", f"Bash {command}", tool="Bash", input={"command": command})
     raw = [
         entry("you", "Make the video."),
