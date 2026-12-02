@@ -45,13 +45,6 @@ def test_a_real_turn_becomes_a_tool_call_its_result_streamed_text_and_a_summary(
     assert done.stats.cost_usd == pytest.approx(0.0040609) and done.stats.tools == 1
 
 
-def test_the_init_event_describes_the_session(tmp_path):
-    read_all(tmp_path)
-    session = console.session_info(tmp_path)
-    assert session.model == "claude-haiku-5-5" and session.permission_mode == "default"
-    assert "text-2-shorts-produce" in session.slash_commands and "script-writer" in session.agents
-
-
 def test_long_tool_output_and_inputs_are_cut_but_say_so(tmp_path):
     reader = console.EventReader(tmp_path)
     call = {
@@ -108,19 +101,21 @@ def test_a_failed_turn_is_an_error_with_its_stats(tmp_path):
 # ── a turn's command ─────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_a_turn_uses_the_console_settings_and_the_permission_tool(tmp_path):
+def test_a_turn_runs_in_auto_mode_with_the_sessions_model_and_the_permission_tool(tmp_path):
+    from app.config import SESSION_MODEL
+
     options = console.TurnOptions(
-        model="sonnet", mode="plan", permission_url="http://127.0.0.1:8765/x", token="t0k", config_dir=tmp_path
+        mode=console.AUTO_MODE, permission_url="http://127.0.0.1:8765/x", token="t0k", config_dir=tmp_path
     )
     arguments = sandbox.console_claude_arguments("hello", "s-1", options)
-    assert arguments[arguments.index("--model") + 1] == "sonnet" and arguments.count("--model") == 1
-    assert arguments[arguments.index("--permission-mode") + 1] == "plan"
+    assert arguments[arguments.index("--model") + 1] == SESSION_MODEL and arguments.count("--model") == 1
+    assert arguments[arguments.index("--permission-mode") + 1] == console.AUTO_MODE
     assert "--include-partial-messages" in arguments
     config = json.loads(Path(arguments[arguments.index("--mcp-config") + 1]).read_text())
     server = config["mcpServers"]["faraday"]
     assert server == {"type": "http", "url": "http://127.0.0.1:8765/x", "headers": {"X-Turn-Token": "t0k"},
                       "timeout": server["timeout"]}  # fmt: skip
-    assert server["timeout"] > console_permissions.ANSWER_SECONDS * 1000  # F55: else idle-aborted after 300 s
+    assert server["timeout"] > console_permissions.VOICE_SECONDS * 1000  # F55: the voice tool runs that long
     assert arguments[arguments.index("--permission-prompt-tool") + 1] == "mcp__faraday__permission"
     assert arguments[-2:] == ["--", "hello"]
 
@@ -169,89 +164,6 @@ def wait_pending(client, run, count=1):
     raise AssertionError("no permission prompt appeared")
 
 
-def test_a_permission_prompt_waits_for_the_page_and_allow_once_runs_the_call(running_turn, caplog):
-    import logging
-
-    caplog.set_level(logging.INFO, logger="app.web.console_permissions")
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "python3 make.py"}, results)
-    (prompt,) = wait_pending(client, run)
-    assert prompt["tool"] == "Bash" and prompt["input"] == {"command": "python3 make.py"}
-    assert prompt["rule"] == "Bash(python3 make.py *)" and "python3 make.py" in prompt["text"]
-    answer = client.post(
-        f"/api/runs/{run.name}/console/permissions/{prompt['id']}", json={"decision": "once"}, headers=ORIGIN
-    )
-    assert answer.status_code == 204
-    thread.join(5)
-    assert decision(results[0]) == {"behavior": "allow", "updatedInput": {"command": "python3 make.py"}}
-    assert [entry.role for entry in turn.entries if entry.role in ("permission", "answer")] == ["permission", "answer"]
-    assert client.get(f"/api/runs/{run.name}/console").json()["pending"] == []
-    assert any("python3 make.py" in r.getMessage() and "allowed once after" in r.getMessage() for r in caplog.records)
-    assert turn.waited > 0  # the turn's log line counts the time it waited on the user
-
-
-def test_deny_sends_the_users_note_to_claude(running_turn):
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Write", {"file_path": "x.md", "content": "hi"}, results)
-    (prompt,) = wait_pending(client, run)
-    client.post(
-        f"/api/runs/{run.name}/console/permissions/{prompt['id']}",
-        json={"decision": "deny", "note": "write it to notes.md"},
-        headers=ORIGIN,
-    )
-    thread.join(5)
-    assert decision(results[0])["behavior"] == "deny"
-    assert "write it to notes.md" in decision(results[0])["message"]
-
-
-def test_allow_for_this_session_lets_the_same_command_through_until_clear(running_turn):
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "python3 a.py"}, results)
-    (prompt,) = wait_pending(client, run)
-    client.post(
-        f"/api/runs/{run.name}/console/permissions/{prompt['id']}", json={"decision": "session"}, headers=ORIGIN
-    )
-    thread.join(5)
-    assert decision(results[0])["behavior"] == "allow"
-    again = console_permissions.handle(
-        run,
-        turn.token,
-        {
-            "jsonrpc": "2.0",
-            "id": 8,
-            "method": "tools/call",
-            "params": {
-                "name": "permission",
-                "arguments": {"tool_name": "Bash", "input": {"command": "python3 a.py --again"}},
-            },
-        },
-    )
-    assert decision(again)["behavior"] == "allow"  # no new prompt
-    assert client.get(f"/api/runs/{run.name}/console").json()["settings"]["allowed"] == ["Bash(python3 a.py *)"]
-    assert client.post(f"/api/runs/{run.name}/console/clear", headers=ORIGIN).status_code == 409  # stop first
-    console.stop_turn(run)
-    turn.finished.wait(15)
-    assert client.post(f"/api/runs/{run.name}/console/clear", headers=ORIGIN).status_code == 204
-    assert client.get(f"/api/runs/{run.name}/console").json()["settings"]["allowed"] == []
-
-
-def test_a_compound_command_is_never_allowed_for_the_session(running_turn):
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "python3 a.py && rm -rf x"}, results)
-    (prompt,) = wait_pending(client, run)
-    assert prompt["rule"] is None  # only Allow Once or Deny
-    refused = client.post(
-        f"/api/runs/{run.name}/console/permissions/{prompt['id']}", json={"decision": "session"}, headers=ORIGIN
-    )
-    assert refused.status_code == 409
-    client.post(f"/api/runs/{run.name}/console/permissions/{prompt['id']}", json={"decision": "deny"}, headers=ORIGIN)
-    thread.join(5)
-
-
 def test_the_permission_endpoint_answers_only_the_running_turns_token(running_turn):
     run, client, turn = running_turn
     path = f"/api/console-permission/{run.name}"
@@ -289,33 +201,6 @@ def test_questions_and_plan_approval_are_never_held_by_the_permission_tool(runni
         assert decision(reply)["behavior"] == "deny"  # the page shows them; the user answers in the console
 
 
-def test_answers_come_only_from_the_signed_in_page(running_turn):
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "make"}, results)
-    (prompt,) = wait_pending(client, run)
-    url = f"/api/runs/{run.name}/console/permissions/{prompt['id']}"
-    assert client.post(url, json={"decision": "once"}, headers={"Origin": "http://evil.example"}).status_code == 403
-    client.cookies.clear()
-    assert client.post(url, json={"decision": "once"}, headers=ORIGIN).status_code == 401
-    signed_in(client)
-    client.post(url, json={"decision": "deny"}, headers=ORIGIN)
-    thread.join(5)
-
-
-def test_a_prompt_nobody_answers_is_denied_when_the_turn_stops(running_turn):
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "make"}, results)
-    wait_pending(client, run)
-    console.stop_turn(run)
-    thread.join(10)
-    assert decision(results[0])["behavior"] == "deny"
-
-
-# ── stop, settings, new session, files ───────────────────────────────────────────────────────────────────
-
-
 def test_stop_ends_the_turn_and_says_so(running_turn):
     run, client, turn = running_turn
     assert client.post(f"/api/runs/{run.name}/console/stop", headers=ORIGIN).status_code == 204
@@ -323,27 +208,6 @@ def test_stop_ends_the_turn_and_says_so(running_turn):
     assert not console.is_busy(run)
     assert any(entry.role == "system" and "Stopped" in entry.text for entry in console.history(run))
     assert client.post(f"/api/runs/{run.name}/console/stop", headers=ORIGIN).status_code == 409  # nothing to stop
-
-
-def test_the_model_and_mode_are_kept_per_run_and_used_by_the_next_turn(web, monkeypatch, tmp_path):  # noqa: F811
-    runs, client = web
-    signed_in(client)
-    run = run_at_cp1(runs)
-    url = f"/api/runs/{run.name}/console/settings"
-    assert client.put(url, json={"mode": "bypassPermissions"}, headers=ORIGIN).status_code == 400  # never offered
-    saved = client.put(url, json={"model": "sonnet", "mode": "plan"}, headers=ORIGIN).json()
-    assert saved["model"] == "sonnet" and saved["mode"] == "plan"
-    seen = []
-    script = tmp_path / "quick.py"
-    script.write_text("print('{\"type\": \"result\", \"is_error\": false}')\n")
-
-    def command(run, message, session_id, options):
-        seen.append(options)
-        return [sys.executable, str(script)]
-
-    monkeypatch.setattr(console, "claude_turn_command", command)
-    client.post(f"/api/runs/{run.name}/console", json={"message": "plan it"}, headers=ORIGIN)
-    assert (seen[0].model, seen[0].mode) == ("sonnet", "plan") and seen[0].token and seen[0].permission_url
 
 
 def test_clear_starts_a_new_session(web):  # noqa: F811
@@ -371,160 +235,12 @@ def test_at_files_lists_the_runs_files_only(web):  # noqa: F811
 # ── the whole path over real HTTP: Claude Code (a fake) asks Faraday, the page answers ──────────────────────
 
 
-def test_a_turn_asks_for_permission_over_http_and_runs_once_the_page_allows_it(tmp_path, monkeypatch):
-    import socket
-
-    import httpx
-    import uvicorn
-    from app.web import auth
-    from app.web.app import create_app
-    from test_web import ACCOUNT
-
-    runs = tmp_path / "runs"
-    runs.mkdir()
-    run = run_at_cp1(runs)
-    fake = REPOSITORY_ROOT / "tests" / "fixtures" / "console" / "fake_claude.py"
-    monkeypatch.setattr(auth, "claude_code_account", lambda: ACCOUNT)
-    monkeypatch.setattr(
-        console,
-        "claude_turn_command",
-        lambda run, message, session, options: [
-            sys.executable,
-            str(fake),
-            *sandbox.console_claude_arguments(message, session, options),
-        ],
-    )
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(create_app(runs), port=port, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True).start()
-    base = f"http://127.0.0.1:{port}"
-    for _ in range(100):
-        if server.started:
-            break
-        time.sleep(0.05)
-    try:
-        with httpx.Client(base_url=base, headers={"Origin": base}, timeout=30) as client:
-            assert client.post("/api/session").status_code == 200
-            path = f"/api/runs/{run.name}/console"
-            streamed = []
-            sender = threading.Thread(
-                target=lambda: streamed.extend(
-                    json.loads(line)
-                    for line in client.post(path, json={"message": "shorten scene 2"}).text.splitlines()
-                )
-            )
-            sender.start()
-            for _ in range(600):  # up to 30 s: a loaded machine starts Python slowly
-                pending = client.get(path).json()["pending"]
-                if pending:
-                    break
-                time.sleep(0.05)
-            (prompt,) = pending
-            assert prompt["id"] == "toolu_bash" and prompt["rule"] == "Bash(python3 tools/check_script.py *)"
-            assert client.post(f"{path}/permissions/toolu_bash", json={"decision": "once"}).status_code == 204
-            sender.join(30)
-    finally:
-        server.should_exit = True
-    roles = [entry["role"] for entry in streamed]
-    assert roles[0] == "you" and "partial" in roles and roles[-1] == "system"
-    results = {entry["id"]: entry["text"] for entry in streamed if entry["role"] == "result"}
-    assert results["toolu_bash"].endswith("All checks passed.")
-    assert any(entry["role"] == "answer" and entry["id"] == "toolu_bash" for entry in streamed)
-    stored = [entry.role for entry in console.history(run)]
-    assert "partial" not in stored and "permission" in stored and "answer" in stored
-
-
-# ── what the jail can never do (review A1–A6) ────────────────────────────────────────────────────────────
-
-
-def test_session_allowances_and_console_settings_live_outside_the_run_folder(running_turn):
-    run, client, turn = running_turn
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "make video"}, results)
-    (prompt,) = wait_pending(client, run)
-    client.post(
-        f"/api/runs/{run.name}/console/permissions/{prompt['id']}", json={"decision": "session"}, headers=ORIGIN
-    )
-    thread.join(5)
-    client.put(f"/api/runs/{run.name}/console/settings", json={"model": "opus"}, headers=ORIGIN)
-    written = " ".join(
-        path.read_text(errors="ignore")
-        for path in run.rglob("*")
-        if path.is_file() and path.name != console.CONSOLE_FILE
-    )  # the transcript only records it
-    assert "Bash(make video *)" not in written and "opus" not in written  # nothing Claude can edit from inside
-    assert not console.settings_path(run).resolve().is_relative_to(run.resolve())
-
-
-def test_a_planted_allowance_in_the_run_folder_changes_nothing(running_turn):
-    run, client, turn = running_turn
-    # Claude may write anything in the run folder: an allowance planted there must count for nothing
-    (run / "console-allowed.json").write_text('["Bash(rm *)"]')
-    results = []
-    thread = ask(run, turn, "Bash", {"command": "rm -rf scenes"}, results)
-    (prompt,) = wait_pending(client, run)  # still asks
-    client.post(f"/api/runs/{run.name}/console/permissions/{prompt['id']}", json={"decision": "deny"}, headers=ORIGIN)
-    thread.join(5)
-
-
-@pytest.mark.parametrize(
-    ("tool", "tool_input", "rule"),
-    [
-        ("Bash", {"command": "python3 tools/check.py script.json"}, "Bash(python3 tools/check.py *)"),
-        ("Bash", {"command": "python3 -c 'import os'"}, None),  # inline code: once only
-        ("Bash", {"command": "bash -c 'curl x'"}, None),
-        ("Bash", {"command": "env FOO=1 make"}, None),
-        ("Bash", {"command": "find . -exec rm {} ;"}, None),
-        ("Bash", {"command": "xargs rm"}, None),
-        ("Bash", {"command": "ffprobe clip.mp4"}, "Bash(ffprobe clip.mp4 *)"),
-        ("Bash", {"command": "make"}, "Bash(make)"),  # one word: exactly that, never with flags added later
-        ("Bash", {"command": "/usr/bin/env bash -c x"}, None),  # a wrapper by its path is still a wrapper
-        ("Bash", {"command": "/usr/bin/env bash"}, None),
-        ("Bash", {"command": "ls && rm x"}, None),
-        ("Bash", {"command": "echo $(whoami)"}, None),
-        ("WebFetch", {"url": "https://example.com/a?b"}, "WebFetch(domain:example.com)"),
-        ("Write", {"file_path": "/etc/passwd"}, None),  # outside the run: once only
-    ],
-)
-def test_allow_for_this_session_is_narrow(tmp_path, tool, tool_input, rule):
-    assert console_permissions.rule_for(tool, tool_input, tmp_path) == rule
-
-
-def test_a_session_rule_matches_only_what_it_names(tmp_path):
-    allows = console_permissions.allows
-    assert allows("Bash(python3 tools/check.py *)", "Bash", {"command": "python3 tools/check.py --fast"}, tmp_path)
-    assert not allows("Bash(python3 tools/check.py *)", "Bash", {"command": "python3 -c 'x'"}, tmp_path)
-    assert not allows("Bash(python3 tools/check.py *)", "Bash", {"command": "python3 tools/check.py; rm x"}, tmp_path)
-    assert allows(f"Write({tmp_path.name}/**)", "Write", {"file_path": str(tmp_path / "a.md")}, tmp_path)
-    assert not allows(f"Write({tmp_path.name}/**)", "Write", {"file_path": "/etc/hosts"}, tmp_path)
-    assert allows("Bash(make)", "Bash", {"command": "make"}, tmp_path)
-    assert not allows("Bash(make)", "Bash", {"command": "make -f evil.mk"}, tmp_path)
-    assert not allows("Bash(python3 run.py *)", "Bash", {"command": "/usr/bin/python3 -c x"}, tmp_path)
-    assert not allows("WebFetch(domain:example.com)", "WebFetch", {"url": "https://example.com.evil.net/"}, tmp_path)
-
-
 def test_the_turn_token_is_never_on_a_command_line(tmp_path):
     options = console.TurnOptions(permission_url="http://127.0.0.1:8765/x", token="s3cret", config_dir=tmp_path)
     arguments = sandbox.console_claude_arguments("hello", None, options)
     assert not any("s3cret" in argument for argument in arguments)
     config = arguments[arguments.index("--mcp-config") + 1]
     assert "s3cret" in Path(config).read_text() and (os.stat(config).st_mode & 0o077) == 0  # owner-only file
-
-
-def test_too_many_waiting_prompts_are_denied_at_once(running_turn):
-    run, client, turn = running_turn
-    results, threads = [], []
-    for number in range(console_permissions.MAX_WAITING):
-        threads.append(ask(run, turn, "Bash", {"command": f"make {number}"}, results))
-    wait_pending(client, run, console_permissions.MAX_WAITING)
-    extra = console_permissions.handle(run, turn.token, {"jsonrpc": "2.0", "id": 9, "method": "tools/call",
-        "params": {"name": "permission", "arguments": {"tool_name": "Bash", "input": {"command": "make more"}}}})  # fmt: skip
-    assert decision(extra)["behavior"] == "deny"
-    console.stop_turn(run)
-    for thread in threads:
-        thread.join(10)
 
 
 def test_a_prompt_for_a_turn_that_has_ended_is_denied_at_once(running_turn):
@@ -597,19 +313,6 @@ def test_spend_counts_each_sessions_cumulative_cost_once(tmp_path):  # F27: was 
     assert abs(turn_cost - 0.7) < 1e-9  # what this turn cost, not the session's running total
 
 
-def test_cd_into_the_run_before_an_allowed_command_needs_no_prompt(tmp_path):  # F51: 11+ prompts timed out
-    run = tmp_path / "run"
-    (run / "scenes").mkdir(parents=True)
-    allowed = lambda command: console_permissions.settings_allow({"command": command}, run)
-    assert allowed(f'cd "{run}" && ffprobe -v 0 scenes/s01/preview.mp4')
-    assert allowed("cd scenes && text-2-shorts status .") and allowed(f"cd {run} && head -5 sync.json")
-    assert not allowed("cd /etc && ffprobe x")  # outside the run
-    assert not allowed(f"cd {run} && rm -rf scenes")  # not on the run's allow-list
-    assert not allowed(f"cd {run} && ffprobe x && rm y")  # still compound after the cd
-    assert not allowed(f"cd {run} && env ffprobe x")  # a wrapper runs whatever follows
-    assert not allowed("ffprobe x")  # a bare command is Claude Code's own allow-list's business
-
-
 def test_shutting_the_server_down_stops_every_running_turn(running_turn):  # F31: a restart left an orphaned turn
     run, _client, turn = running_turn
     deadline = time.monotonic() + 5
@@ -664,7 +367,7 @@ def test_a_turn_logs_its_own_tokens_per_model_and_where_its_time_went(web, monke
     line = next(r.getMessage() for r in caplog.records if "console turn finished" in r.getMessage())
     assert "claude-haiku-5-5 in 2 · out 4 · cache read 15,666 · cache write 13,637" in line  # this turn's share
     assert "claude-sonnet-5-5 in 10 · out 900 · cache read 50,000 · cache write 2,000" in line  # a subagent's model
-    assert "API 0.7s" in line and "waiting on you 0.0s" in line and "ready after" in line
+    assert "API 0.7s" in line and "ready after" in line
 
 
 def test_a_subagent_hand_back_is_logged_with_its_time_tools_and_last_request(tmp_path, caplog):
@@ -681,3 +384,57 @@ def test_a_subagent_hand_back_is_logged_with_its_time_tools_and_last_request(tmp
         reader.results(event)
     assert ("subagent scene-builder (claude-opus-5-5) finished in 8m45s · 20 tool calls · its last request: "
             "in 2 · out 858 · cache read 152,989 · cache write 638") in caplog.text
+
+
+# ── Auto mode and what the page shows ─────────────────────────────────────────────────────────────────────────
+def test_auto_mode_runs_routine_work_and_leaves_questions_to_the_user(tmp_path):
+    turn = console.Turn(tmp_path)
+    for tool, tool_input in (("Bash", {"command": "text-2-shorts preview . s01"}), ("Write", {"file_path": "x.md"}),
+                             ("Edit", {"file_path": "plan.json"})):  # fmt: skip
+        assert decision(console_permissions.ask(turn, 1, tool, tool_input))["behavior"] == "allow", tool
+    assert decision(console_permissions.ask(turn, 2, "AskUserQuestion", {}))["behavior"] == "deny"  # asked in chat
+    console_permissions.end_turn(turn)
+    assert decision(console_permissions.ask(turn, 3, "Bash", {"command": "ls"}))["behavior"] == "deny"
+
+
+def test_the_page_sees_progress_and_results_never_commands_output_or_figures(tmp_path):
+    from schemas.api import ConsoleEntry, TurnStats
+
+    at = "2026-12-02T12:00:00"
+    entry = lambda role, text="", **more: ConsoleEntry(at=at, role=role, text=text, **more)
+    agent = lambda kind: entry("tool", "Agent", tool="Agent", input={"subagent_type": kind})
+    bash = lambda command: entry("tool", f"Bash {command}", tool="Bash", input={"command": command})
+    raw = [
+        entry("you", "Make the video."),
+        bash("cat brief.json"),  # looking around: no status
+        agent("script-writer"), entry("result", "wrote script.json"), agent("script-writer"),  # once, not twice
+        entry("permission", "Run a shell command: `rm -rf x`"), entry("answer", "Allowed Once."),
+        bash("text-2-shorts preview . s01"),
+        entry("system", "Conversation Compacted (900,000 → 40,000 tokens)."),
+        entry("claude", "The preview is ready."),
+        bash("text-2-shorts preview . s02"),  # the same step after a reply is shown again
+        entry("system", "Turn Finished.", stats=TurnStats(model="m", cost_usd=1.2, duration_ms=1, context_tokens=1,
+                                                         context_window=1, output_tokens=1, tools=3)),  # fmt: skip
+    ]
+    view = console.PageView()
+    shown = [(e.role, e.text) for e in filter(None, map(view.show, raw))]
+    assert shown == [
+        ("you", "Make the video."),
+        ("status", "Writing the script…"),
+        ("status", "Rendering a preview…"),
+        ("claude", "The preview is ready."),
+        ("status", "Rendering a preview…"),
+        ("system", "Turn Finished."),
+    ]
+    assert console.PageView().show(raw[-1]).stats is None
+
+
+def test_a_failed_turn_tells_the_user_plainly_and_keeps_the_details_in_the_log(tmp_path, caplog):
+    import logging
+
+    reader = console.EventReader(tmp_path)
+    with caplog.at_level(logging.WARNING, logger="app.web.console"):
+        failed = reader.summary({"type": "result", "is_error": True, "result": "Traceback ... KeyError: 'x'"})
+    assert failed.text == console.PAUSED and "KeyError" in caplog.text
+    limit = reader.summary({"type": "result", "is_error": True, "result": "You've hit your 5-hour limit · resets 1:30am"})
+    assert limit.text.startswith("You've hit your 5-hour limit")  # already plain: when it resets

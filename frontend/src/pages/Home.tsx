@@ -39,7 +39,7 @@ function resets(epoch: number): string {
   return at.getTime() - Date.now() < 86_400_000 ? `Resets at ${time}` : `Resets ${at.toLocaleDateString("en-US", { weekday: "short" })} ${time}`;
 }
 
-const ROLES: Record<string, string> = { you: "You", claude: "Claude", question: "Question", tool: "Tool", system: "System", error: "Error" };
+const ROLES: Record<string, string> = { you: "You", claude: "Claude", question: "Question", status: "Progress", system: "Update", error: "Problem" };
 
 /** An update's time in this computer's own clock (the entry holds a full timestamp). */
 function clock(at: string): string {

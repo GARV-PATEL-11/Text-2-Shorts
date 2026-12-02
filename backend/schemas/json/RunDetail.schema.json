@@ -2,13 +2,14 @@
   "$defs": {
     "Action": {
       "additionalProperties": false,
-      "description": "One thing to do now: write a file, dispatch a subagent, run a command, or ask the user.",
+      "description": "One thing to do now: write a file, dispatch a subagent, run a command, call a tool, or ask the user.",
       "properties": {
         "do": {
           "enum": [
             "write",
             "subagent",
             "command",
+            "tool",
             "ask_user"
           ],
           "title": "Do",
@@ -99,6 +100,19 @@
           ],
           "default": null,
           "title": "Command"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "tool: the tool to call, e.g. mcp__faraday__voice",
+          "title": "Tool"
         },
         "checkpoint": {
           "anyOf": [

@@ -160,8 +160,8 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
         "--ro-bind-try",
         str(home / ".claude.json"),
         str(home / ".claude.json.host"),
-        # Claude Code drops an MCP call after 60 s by default; the permission prompt waits ANSWER_SECONDS (600) for
-        # the user's click (app/web/console_permissions.py), so a slower click got a dead call and a stale prompt
+        # Claude Code drops an MCP call after 60 s by default; the host-side voice tool (mcp__faraday__voice) may run
+        # for VOICE_SECONDS (600, app/web/console_permissions.py), so the limit outlasts it
         # headless Claude Code gives up on background subagents 10 minutes after the main loop goes idle and exits, killing
         # them mid-work (an Opus scene plan or build often takes longer): subagents run in the foreground instead
         "--setenv",
@@ -233,19 +233,17 @@ def session_command() -> list[str]:
 
 def console_claude_arguments(message: str, session_id: str | None, options=None) -> list[str]:
     """One turn of the run session from the website's console: the user's message, streamed back as JSON events (text
-    as it is written), resuming the same session each turn, with the console's model and permission mode, and its
+    as it is written), resuming the same session each turn, in Faraday's Auto mode (the session's model), and its
     permission prompts sent to Faraday (app/web/console_permissions.py). With usage_check_arguments, the only places
     Python starts Claude Code with a message: here the message is always the user's own (no prompts are written here).
     `options`: app.web.console.TurnOptions."""
     flags = session_flags()
-    if options is not None and options.model:
-        flags[flags.index("--model") + 1] = options.model
     arguments = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", *flags]
     if options is not None and options.mode:
         arguments += ["--permission-mode", options.mode]
     if options is not None and options.permission_url and options.token and options.config_dir:
         server = {"type": "http", "url": options.permission_url, "headers": {"X-Turn-Token": options.token},
-                  "timeout": 630_000}  # ms: a prompt waits up to 600 s; Claude Code's 300 s idle abort ended it (F55)
+                  "timeout": 630_000}  # ms: the voice tool may run 600 s; Claude Code's 300 s idle abort would end it (F55)
         options.config_dir.mkdir(parents=True, exist_ok=True)  # outside the run folder: read-only inside the jail
         options.config_file = options.config_dir / f".turn-{secrets.token_hex(8)}.mcp.json"
         descriptor = os.open(options.config_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # owner only

@@ -1,6 +1,6 @@
-// The prompt, as in Claude Code: Enter sends (queued while Claude works), Shift/Alt+Enter, Ctrl+J or "\" then Enter
-// add a line, Up/Down walk history at the first/last line, "/" commands, "@" files, Ctrl+R history search, Esc stops
-// Claude (twice clears the draft), Shift+Tab switches mode, "?" shows shortcuts. Behaviour lives in keys.ts.
+// The message box: Enter sends (queued while Claude works), Shift/Alt+Enter, Ctrl+J or "\" then Enter add a line,
+// Up/Down walk earlier messages, "/" the few commands, Ctrl+R searches earlier messages, Esc stops Claude (twice clears
+// the draft), "?" shows the shortcuts. Behaviour lives in keys.ts.
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Command } from "./commands";
 import { matchCommands } from "./commands";
@@ -8,69 +8,38 @@ import { AT_DRAFT, type HistoryPosition, search, step } from "./history";
 import { keyAction } from "./keys";
 
 interface Item { value: string; label: string; description?: string; disabled?: boolean; submit?: boolean }
-const MODELS = [
-  { name: "haiku", description: "Fastest and Cheapest" }, { name: "sonnet", description: "Balanced" }, { name: "opus", description: "Most Capable" },
-];
 const MAX = 8000;
 const MENU_ROWS = 10;
 
-export function Composer({ value, onChange, busy, history, commands, files, onSubmit, onStop, onCycleMode, onToggleHelp, helpOpen, onToggleDetail, placeholder, fallback, inputRef }: {
+export function Composer({ value, onChange, busy, history, commands, onSubmit, onStop, onToggleHelp, helpOpen, placeholder, fallback, inputRef }: {
   value: string; onChange: (text: string) => void; busy: boolean; history: string[]; commands: Command[];
-  files: (query: string) => Promise<string[]>; onSubmit: (text: string) => void; onStop: () => void; onCycleMode: () => void;
-  onToggleHelp: () => void; helpOpen: boolean; onToggleDetail: () => void; placeholder: string; fallback: string; inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  onSubmit: (text: string) => void; onStop: () => void; onToggleHelp: () => void; helpOpen: boolean; placeholder: string;
+  fallback: string; inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const [at, setAt] = useState<HistoryPosition>(AT_DRAFT);
   const [selected, setSelected] = useState(0);
   const [closed, setClosed] = useState<string | null>(null);  // the text the menu was dismissed for
   const [searching, setSearching] = useState<{ before: string } | null>(null);
-  const [found, setFound] = useState<string[]>([]);
   const lastEscape = useRef(0);
-  const caret = inputRef.current?.selectionStart ?? value.length;
-  const atToken = value.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
-  const query = atToken?.[1];
-
-  useEffect(() => {  // asked 150 ms after the last keystroke, not on every one
-    if (query === undefined) return setFound([]);
-    let current = true;
-    const timer = setTimeout(() => {
-      void files(query).then((names) => { if (current) setFound(names); }).catch(() => { if (current) setFound([]); });
-    }, 150);
-    return () => { current = false; clearTimeout(timer); };
-  }, [query, files]);
 
   const items: Item[] = useMemo(() => {
     if (searching) return search(history, value).map((text) => ({ value: text, label: text.split("\n")[0] }));
-    if (/^\/model\s+\S*$/.test(value)) {
-      const typed = value.split(/\s+/)[1] ?? "";
-      return MODELS.filter((model) => model.name.startsWith(typed))
-        .map((model) => ({ value: `/model ${model.name}`, label: model.name, description: model.description, submit: true }));
-    }
     if (/^\/\S*$/.test(value)) {
       return matchCommands(commands, value.slice(1)).map((command) => ({
         value: `/${command.name}${command.args ? " " : ""}`, label: `/${command.name}${command.args ? ` ${command.args}` : ""}`,
-        description: command.description, disabled: command.kind === "unavailable", submit: !command.args,
+        description: command.description, submit: !command.args,
       }));
     }
-    if (query !== undefined) return found.map((name) => ({ value: name, label: `@${name}` }));
     return [];
-  }, [searching, history, value, commands, query, found]);
+  }, [searching, history, value, commands]);
   const menuOpen = items.length > 0 && closed !== value;
   const index = Math.min(selected, Math.max(0, Math.min(items.length, MENU_ROWS) - 1));
   useEffect(() => setSelected(0), [value]);
 
   const accept = (item: Item, submit: boolean) => {
-    if (item.disabled) {  // Enter on an unavailable command runs it: the console says why it is unavailable
-      if (submit) send(item.value.trim());
-      return;
-    }
     if (searching) {
       setSearching(null);
       onChange(item.value);
-      return;
-    }
-    if (query !== undefined && atToken) {  // replace the @token with the path
-      const start = caret - query.length - 1;
-      onChange(`${value.slice(0, start)}@${item.value} ${value.slice(caret)}`);
       return;
     }
     if (submit && item.submit) {
@@ -142,9 +111,7 @@ export function Composer({ value, onChange, busy, history, commands, files, onSu
         lastEscape.current = now;
         return;
       }
-      case "cycle-mode": handled(); onCycleMode(); return;
       case "toggle-help": handled(); onToggleHelp(); return;
-      case "toggle-detail": handled(); onToggleDetail(); return;
       case "search-history": handled(); if (!searching) { setSearching({ before: value }); onChange(""); } return;
     }
   };

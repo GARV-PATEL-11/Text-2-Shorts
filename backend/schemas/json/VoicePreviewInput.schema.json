@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "description": "POST /api/voices/preview: one voice, engine and speed \u2192 the preview's MP3 (speaking style is not offered for now).",
+  "properties": {
+    "voice": {
+      "pattern": "^[A-Z][A-Za-z]{1,30}$",
+      "title": "Voice",
+      "type": "string"
+    },
+    "engine": {
+      "enum": [
+        "standard",
+        "neural",
+        "long-form",
+        "generative"
+      ],
+      "title": "Engine",
+      "type": "string"
+    },
+    "speed": {
+      "description": "a speaking_speed option",
+      "maxLength": 40,
+      "title": "Speed",
+      "type": "string"
+    },
+    "tone": {
+      "default": "",
+      "description": "unused for now (speaking style is hidden); kept so older pages still work",
+      "maxLength": 40,
+      "title": "Tone",
+      "type": "string"
+    }
+  },
+  "required": [
+    "voice",
+    "engine",
+    "speed"
+  ],
+  "title": "VoicePreviewInput",
+  "type": "object"
+}

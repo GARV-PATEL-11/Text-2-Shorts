@@ -17,15 +17,13 @@ import type { ConsoleEntry, ConsoleView } from "../../types/api";
 import { useRun } from "./context";
 import { TITLES } from "./titles";
 
-/** Claude's words since the user last spoke (or all of them before that). */
+/** Claude's words since the user last spoke (or all of them before that); while it works, its latest step too. */
 export function lastTurn(entries: ConsoleEntry[], live = true): ConsoleEntry[] {
   const lastYou = entries.map((entry) => entry.role).lastIndexOf("you");
   const turn = entries.slice(lastYou + 1);
-  const answered = new Set(turn.filter((entry) => entry.role === "answer").map((entry) => entry.id));
-  return turn.filter((entry) => entry.role === "claude" || entry.role === "question" || entry.role === "error"
-    || (live && entry.role === "permission" && !answered.has(entry.id)))  // a prompt still open: answered in the console
-    .map((entry) => entry.role === "permission"
-      ? { ...entry, text: `Claude Is Waiting for Your Permission: ${entry.text}. Open the Console to Answer.` } : entry);
+  const said = turn.filter((entry) => entry.role === "claude" || entry.role === "question" || entry.role === "error");
+  const step = [...turn].reverse().find((entry) => entry.role === "status");
+  return live && step && turn.indexOf(step) > turn.indexOf(said.at(-1) as ConsoleEntry) ? [...said, step] : said;
 }
 
 export function ClaudePanel({ onAsking }: { onAsking?: (asking: boolean) => void }) {

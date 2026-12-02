@@ -36,20 +36,10 @@ export interface RunDetail {
   final_video?: string | null; final_checks: MediaFinding[]; final_checked: boolean; requests: TrackedRequest[];
   decisions: Decision[]; problem?: string | null;
 }
-export type ConsoleRole = "you" | "claude" | "question" | "tool" | "result" | "permission" | "answer" | "partial" | "thinking" | "system" | "error";
-export interface TurnStats { model: string; cost_usd: number; duration_ms: number; context_tokens: number; context_window: number; output_tokens: number; tools: number }
-export interface ConsoleEntry {
-  at: string; role: ConsoleRole; text: string; options?: string[];
-  id?: string | null; tool?: string | null; input?: Record<string, unknown> | null; is_error?: boolean;
-  duration_ms?: number | null; stats?: TurnStats | null; rule?: string | null;
-}
-export type ConsoleMode = "default" | "acceptEdits" | "plan" | "auto";
-export interface ConsoleSettings { model?: string | null; mode: ConsoleMode; allowed: string[] }
-export interface ConsoleSession { session_id: string; model: string; cwd: string; permission_mode: string; slash_commands: string[]; skills: string[]; agents: string[]; tools: string[] }
-export interface ConsoleView {
-  busy: boolean; entries: ConsoleEntry[]; kickoff: string; settings: ConsoleSettings; session?: ConsoleSession | null;
-  pending: ConsoleEntry[]; rules: Record<string, string[]>; default_model: string; spend_usd: number;
-}
+// What the page receives (backend console.PageView): never tool calls, their output or token figures.
+export type ConsoleRole = "you" | "claude" | "question" | "status" | "partial" | "thinking" | "system" | "error";
+export interface ConsoleEntry { at: string; role: ConsoleRole; text: string; options?: string[]; id?: string | null }
+export interface ConsoleView { busy: boolean; entries: ConsoleEntry[]; kickoff: string }
 export interface LookOption { id: string; label: string; detail: string }
 export interface LookElement {
   id: string; label: string; group: string; kind: "visual" | "sound"; description: string; options: LookOption[];

@@ -10,7 +10,7 @@ from schemas.base import Strict
 from schemas.interaction import CheckpointDecision, TrackedRequest
 from schemas.media import MediaFinding
 from schemas.outline_models.approaches import ApproachName
-from schemas.run_state import ConsoleMode, ConsoleSettings, Status
+from schemas.run_state import Status
 from schemas.session import ActionBatch
 
 RunStatus = Literal["configuring", "in_progress", "awaiting_approval", "failed", "completed"]
@@ -210,8 +210,9 @@ class TurnStats(Strict):
 
 
 ConsoleRole = Literal[
-    "you", "claude", "question", "tool", "result", "permission", "answer", "partial", "thinking", "system", "error"
-]
+    "you", "claude", "question", "status", "tool", "result", "permission", "answer", "partial", "thinking", "system",
+    "error",
+]  # the page gets you, claude, question, status, partial, thinking, system and error (console.PageView)
 
 
 class ConsoleEntry(Strict):
@@ -232,36 +233,10 @@ class ConsoleEntry(Strict):
     rule: str | None = Field(None, description="permission: the allowance 'Allow for This Session' would add")
 
 
-class ConsoleSession(Strict):
-    """The run session as Claude Code's init event describes it (the last turn's)."""
-
-    session_id: str = ""
-    model: str = ""
-    cwd: str = ""
-    permission_mode: str = ""
-    slash_commands: list[str] = Field(default_factory=list)
-    skills: list[str] = Field(default_factory=list)
-    agents: list[str] = Field(default_factory=list)
-    tools: list[str] = Field(default_factory=list)
-
-
 class ConsoleView(Strict):
     busy: bool
     kickoff: str = Field("", description="the message that starts (or resumes) production")
-    entries: list[ConsoleEntry] = Field(default_factory=list)
-    settings: ConsoleSettings = Field(default_factory=ConsoleSettings)
-    session: ConsoleSession | None = None
-    pending: list[ConsoleEntry] = Field(default_factory=list, description="permission prompts waiting for the user")
-    rules: dict[str, list[str]] = Field(default_factory=dict, description="the run's settings.json allow and deny")
-    default_model: str = ""
-    spend_usd: float = Field(0.0, description="what this run's console turns cost in all")
-
-
-class ConsoleSettingsInput(Strict):
-    """PUT /api/runs/<run>/console/settings: the model and permission mode of the next turns."""
-
-    model: Literal["haiku", "sonnet", "opus"] | None = None
-    mode: ConsoleMode | None = None
+    entries: list[ConsoleEntry] = Field(default_factory=list, description="what the page shows (console.PageView)")
 
 
 class PollyVoice(Strict):
@@ -295,13 +270,6 @@ class VoicePreviewInput(Strict):
     tone: str = Field(
         "", max_length=40, description="unused for now (speaking style is hidden); kept so older pages still work"
     )
-
-
-class PermissionAnswer(Strict):
-    """POST /api/runs/<run>/console/permissions/<id>: the user's decision on a permission prompt."""
-
-    decision: Literal["once", "session", "deny"]
-    note: str = Field("", max_length=2000, description="deny: what Claude should do instead")
 
 
 class LookOption(Strict):

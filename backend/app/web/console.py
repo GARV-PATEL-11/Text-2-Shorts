@@ -1,9 +1,10 @@
 """The website's console: the user's messages to the run's Claude Code session, one turn at a time.
 
 Each message runs one turn of the same session as `text-2-shorts open` (same jail, plugin, settings), resumed turn after
-turn, with the console's own model and permission mode. Claude Code's stream-json events become ConsoleEntry lines
-(EventReader), streamed to the page and kept in the run's console.jsonl. Permission prompts reach the page through
-console_permissions; the page answers them. Python relays only: what to do is decided by the session and the skill.
+turn, in Auto mode (console_permissions: routine work runs without asking; the user decides at checkpoints). Claude
+Code's stream-json events become ConsoleEntry lines (EventReader), kept in full in the run's console.jsonl and the log.
+The page sees only what a person needs (PageView): their messages, Claude's replies and questions, short status lines
+("Writing the script…") and plain-English problems — never commands, tool calls, raw errors or token counts.
 """
 
 from __future__ import annotations
@@ -25,18 +26,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import ValidationError
-from schemas.api import ConsoleEntry, ConsoleSession, TurnStats
-from schemas.run_state import ConsoleSettings
+from schemas.api import ConsoleEntry, TurnStats
 
 from app.sandbox import build_jail_command, console_claude_arguments
-from app.utilities import now_text, read_json, read_jsonl, write_atomic
+from app.utilities import now_text, read_jsonl
 from app.web import usage
 from app.workflow.ledger import append_jsonl, load_state, update_state
 
 CONSOLE_FILE = "console.jsonl"
-SESSION_FILE = ".console-session.json"  # the last init event's summary (model, cwd, commands, skills, agents)
+AUTO_MODE = "acceptEdits"  # Claude Code's mode under Faraday's Auto mode: every other call goes to the permission tool
 KEPT_TEXT = 20_000  # a tool's input string or output beyond this is cut (the page never needs megabytes)
+PAUSED = "Something went wrong, so the work paused. Send a message to carry on."  # details: the log
 LIVE_ONLY = {"partial", "thinking"}  # sent while the turn runs, never stored
 COALESCE = 0.08  # seconds of streamed text gathered into one entry (fewer lines to send, keep and redraw)
 HEARTBEAT = 15  # seconds: a followed turn that is quiet (waiting on a permission prompt) still sends a blank line
@@ -45,9 +45,8 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class TurnOptions:
-    """How one turn runs: the console's settings, and where its permission prompts go."""
+    """How one turn runs: Claude Code's mode (always AUTO_MODE from the console), and where its tool permissions go."""
 
-    model: str | None = None
     mode: str | None = None
     permission_url: str | None = None
     token: str | None = None
@@ -59,19 +58,6 @@ def settings_path(run: Path) -> Path:
     """The console's model and mode for a run, kept beside the runs folder: outside the run folder, so nothing inside the
     jail (which may write the run folder) can change how its own turns run."""
     return run.parent.parent / "console" / f"{run.name}.json"
-
-
-def load_settings(run: Path) -> ConsoleSettings:
-    try:
-        return ConsoleSettings.model_validate(read_json(settings_path(run)) or {})
-    except ValidationError:
-        log.warning("%s: unreadable console settings, using the defaults", run.name)
-        return ConsoleSettings()
-
-
-def save_settings(run: Path, settings: ConsoleSettings) -> None:
-    settings_path(run).parent.mkdir(parents=True, exist_ok=True)
-    write_atomic(settings_path(run), settings.model_dump_json(exclude={"allowed"}, indent=2))
 
 
 def claude_turn_command(run: Path, message: str, session_id: str | None, options: TurnOptions) -> list[str]:
@@ -100,12 +86,71 @@ def is_busy(run: Path) -> bool:
 
 
 def history(run: Path) -> list[ConsoleEntry]:
-    return [ConsoleEntry.model_validate(row) for row in read_jsonl(run / CONSOLE_FILE)]
+    """The conversation as the page shows it (console.jsonl keeps everything)."""
+    view = PageView()
+    entries = (view.show(ConsoleEntry.model_validate(row)) for row in read_jsonl(run / CONSOLE_FILE))
+    return [entry for entry in entries if entry is not None]
 
 
-def session_info(run: Path) -> ConsoleSession | None:
-    data = read_json(run / SESSION_FILE)
-    return ConsoleSession.model_validate(data) if isinstance(data, dict) else None
+# What each step looks like to a person (Auto mode: the work itself stays behind the scenes).
+AGENT_STATUS = {
+    "script-writer": "Writing the script…",
+    "script-critic": "Reviewing the script…",
+    "accuracy-reviewer": "Checking the facts…",
+    "scene-planner": "Planning the scenes…",
+    "plan-critic": "Reviewing the scene plans…",
+    "scene-builder": "Building the scenes…",
+    "audio-refactorer": "Syncing the narration with the animation…",
+    "video-critic": "Reviewing the video…",
+}
+COMMAND_STATUS = [  # the first that matches a text-2-shorts command
+    (" final", "Rendering the final video…"),
+    (" preview", "Rendering a preview…"),
+    (" accept", "Checking a scene…"),
+    (" validate", "Validating…"),
+    (" approve", "Saving your approval…"),
+    (" feedback", "Noting your change request…"),
+]
+PREPARING = {"brief.json", "topics.md", "content.md", "template.json", "preferences.json"}
+
+
+def status_text(tool: str, tool_input: dict) -> str | None:
+    """A tool call as a person sees it, or None when it is just looking around (reads, searches, `next`)."""
+    if tool in ("Agent", "Task"):
+        return AGENT_STATUS.get(str(tool_input.get("subagent_type", "")), "Working…")
+    if tool == "mcp__faraday__voice":
+        return "Recording the narration…"
+    if tool == "Bash":
+        command = str(tool_input.get("command", ""))
+        if "text-2-shorts" in command:
+            return next((status for word, status in COMMAND_STATUS if f"text-2-shorts{word}" in command), None)
+        return None
+    if tool in ("Write", "Edit", "MultiEdit") and Path(str(tool_input.get("file_path", ""))).name in PREPARING:
+        return "Preparing your project…"
+    return None
+
+
+class PageView:
+    """Turns the console's full record into what the page shows: tool calls become one status line each time the
+    step changes; results, permission lines and token figures stay in console.jsonl and the log."""
+
+    def __init__(self):
+        self.status: str | None = None
+
+    def show(self, entry: ConsoleEntry) -> ConsoleEntry | None:
+        if entry.role in ("result", "permission", "answer"):
+            return None
+        if entry.role == "tool":
+            status = status_text(entry.tool or "", entry.input or {})
+            if not status or status == self.status:
+                return None
+            self.status = status
+            return ConsoleEntry(at=entry.at, role="status", text=status, id=entry.id)
+        if entry.role == "system" and entry.text.startswith("Conversation Compacted"):
+            return None
+        if entry.role in ("you", "claude"):
+            self.status = None  # a new step after a reply is shown again
+        return entry.model_copy(update={"stats": None}) if entry.stats is not None else entry
 
 
 def cut(text: str) -> str:
@@ -164,7 +209,6 @@ class EventReader:
         if event.get("parent_tool_use_id"):  # a subagent's own work: shown as its Task/Agent call and its result
             return []
         if kind == "system" and event.get("subtype") == "init":
-            self.keep_session(event)
             return []
         if kind == "system" and event.get("subtype") == "status" and event.get("status") == "compacting":
             return [self.entry("thinking", "Compacting the Conversation…")]
@@ -181,19 +225,6 @@ class EventReader:
         if kind == "result":
             return [self.summary(event)]
         return []
-
-    def keep_session(self, event: dict) -> None:
-        session = ConsoleSession(
-            session_id=str(event.get("session_id", "")),
-            model=str(event.get("model", "")),
-            cwd=str(event.get("cwd", "")),
-            permission_mode=str(event.get("permissionMode", "")),
-            slash_commands=[str(name) for name in event.get("slash_commands") or []],
-            skills=[str(name) for name in event.get("skills") or []],
-            agents=[str(name) for name in event.get("agents") or []],
-            tools=[str(name) for name in event.get("tools") or []],
-        )
-        write_atomic(self.run / SESSION_FILE, session.model_dump_json(indent=2))
 
     def stream(self, event: dict) -> list[ConsoleEntry]:
         block, delta = event.get("content_block") or {}, event.get("delta") or {}
@@ -281,7 +312,9 @@ class EventReader:
         )
         if event.get("is_error"):
             reason = str(event.get("result") or event.get("subtype") or "the turn failed")
-            return self.entry("error", reason, stats=stats)
+            log.warning("%s: turn ended with an error: %s", self.run.name, reason[:2000])
+            plain = reason if "limit" in reason.lower() else PAUSED  # a usage limit already says why and when
+            return self.entry("error", plain, stats=stats)
         return self.entry("system", "Turn Finished.", stats=stats)
 
 
@@ -300,8 +333,7 @@ class Turn:
         self.token = secrets.token_urlsafe(24)
         self.process: subprocess.Popen | None = None
         self.stopped = False
-        self.ended = False  # set (under console_permissions.LOCK) once its prompts can no longer be answered
-        self.waited = 0.0  # seconds its permission prompts waited for the user (console_permissions.ask)
+        self.ended = False  # set once the turn ended: its tool calls are refused
         self.writing = threading.Lock()
 
     def add(self, entry: ConsoleEntry) -> ConsoleEntry:
@@ -333,10 +365,8 @@ def start_turn(run: Path, message: str, base_url: str = "") -> Turn | None:
         return None
     turn = Turn(run)
     try:
-        settings = load_settings(run)
         options = TurnOptions(
-            model=settings.model,
-            mode=settings.mode,
+            mode=AUTO_MODE,
             permission_url=f"{base_url.rstrip('/')}/api/console-permission/{run.name}" if base_url else None,
             token=turn.token,
             config_dir=settings_path(run).parent,
@@ -353,7 +383,7 @@ def start_turn(run: Path, message: str, base_url: str = "") -> Turn | None:
         except Exception:
             log.exception("%s: console turn failed", run.name)
             turn.add(
-                ConsoleEntry(at=now_text(), role="error", text="The Console Turn Failed; the Details Are in the Log.")
+                ConsoleEntry(at=now_text(), role="error", text=PAUSED)
             )
         finally:
             TURNS.pop(run.resolve(), None)
@@ -372,11 +402,11 @@ def start_turn(run: Path, message: str, base_url: str = "") -> Turn | None:
 async def follow_lines(turn: Turn) -> AsyncIterator[str]:
     """The turn as NDJSON lines for the page, without holding a server thread while it waits; a blank line every
     HEARTBEAT seconds keeps quiet connections (a prompt waiting for an answer) open."""
-    shown, quiet = 0, 0.0
+    shown, quiet, view = 0, 0.0, PageView()
     while True:
         new, finished = turn.entries[shown:], turn.finished.is_set()
         shown += len(new)
-        for entry in new:
+        for entry in filter(None, map(view.show, new)):
             yield entry.model_dump_json() + "\n"
         if finished and shown == len(turn.entries):
             return
@@ -429,9 +459,9 @@ def turn_usage(before: dict, event: dict) -> tuple[dict, int]:
     return models, max(0, int(event.get("duration_api_ms") or 0) - int(before.get("api_ms") or 0))
 
 
-def turn_report(reader: "EventReader", turn: "Turn") -> str:
+def turn_report(reader: EventReader, turn: Turn) -> str:
     """Where a turn's time and tokens went, for the log: wall time, start-up delay, API time, time waiting on the
-    user's permission clicks, tools, and per model: input, output, cache read, cache write and cost."""
+    tools, and per model: input, output, cache read, cache write and cost."""
     parts = [f"in {duration_text(time.monotonic() - reader.opened)}"]
     timing = [f"Claude Code ready after {duration_text(reader.ready_after or 0)}"]
     usage = "no usage reported"
@@ -444,7 +474,7 @@ def turn_report(reader: "EventReader", turn: "Turn") -> str:
             for model, u in models.items()
             if any(u.values())
         ) or usage
-    timing += [f"waiting on you {duration_text(turn.waited)}", f"{reader.tools} tools"]
+    timing.append(f"{reader.tools} tools")
     return f"{parts[0]} ({' · '.join(timing)}) · {usage}"
 
 
@@ -467,7 +497,7 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
     """One turn: the user's message, then what Claude Code does as it happens. The caller holds turn_lock; the process
     is stopped if the turn ends early, and its stderr goes to a file (a full pipe would hang it)."""
     turn.add(ConsoleEntry(at=now_text(), role="you", text=message))
-    log.info("%s: console turn started (%d characters, %s, %s)", run.name, len(message), options.model, options.mode)
+    log.info("%s: console turn started (%d characters)", run.name, len(message))
     command = claude_turn_command(run, message, load_state(run).console_session, options)
     reader = EventReader(run)
     pending: list[ConsoleEntry] = []  # streamed text not yet sent: one entry per COALESCE seconds, not per token
@@ -548,7 +578,7 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
                     ConsoleEntry(
                         at=now_text(),
                         role="error",
-                        text=f"Claude Code Stopped Unexpectedly (Exit {process.returncode}). The Details Are in the Log.",
+                        text=PAUSED,
                     )
                 )
 
@@ -616,12 +646,8 @@ def stop_all(grace: float = 5.0) -> None:
 
 
 def clear(run: Path) -> None:
-    """/clear: the next message starts a new Claude Code session; this session's allowances end with it."""
-
-    from app.web import console_permissions
-
+    """/clear: the next message starts a new Claude Code session."""
     update_state(run, lambda state: setattr(state, "console_session", None))
-    console_permissions.forget(run)
     append_jsonl(run, CONSOLE_FILE, ConsoleEntry(at=now_text(), role="system", text="New Conversation."))
 
 

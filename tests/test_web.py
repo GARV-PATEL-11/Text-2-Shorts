@@ -450,12 +450,12 @@ def test_the_console_relays_messages_to_the_runs_claude_code_session(web, monkey
     assert [(entry["role"], entry["text"]) for entry in entries] == [
         ("you", "Start producing the video."),
         ("claude", "Reading the brief."),
-        ("tool", "Write topics.md"),
+        ("status", "Preparing your project…"),  # the tool call as a person sees it; its output stays in the log
         ("question", "**Length** — How long?"),  # shown on the stage page, answerable with one click
-        ("result", "ok"),  # the tool's output, folded into its call by the page
         ("system", "Turn Finished."),
     ]
     assert entries[3]["options"] == ["2 min", "3 min"]
+    assert entries[4]["stats"] is None  # no token or cost figures on the page
     client.post(path, json={"message": "Go on."}, headers=ORIGIN)
     assert calls == [("Start producing the video.", None), ("Go on.", "session-1")]  # the same session, resumed
     history = client.get(path).json()["entries"]

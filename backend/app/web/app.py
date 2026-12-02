@@ -60,7 +60,6 @@ from schemas.api import (
     ChangeRequestInput,
     ClaudeAccount,
     ConsoleInput,
-    ConsoleSettingsInput,
     ConsoleView,
     Draft,
     DraftInput,
@@ -72,7 +71,6 @@ from schemas.api import (
     LookStill,
     LookView,
     NewRunInput,
-    PermissionAnswer,
     PollyVoice,
     ProfileInput,
     ProfileView,
@@ -91,13 +89,12 @@ from schemas.api import (
 )
 from schemas.interaction import CheckpointDecision, TrackedRequest
 from schemas.requirements import Brief
-from schemas.run_state import ConsoleSettings
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.config import REPOSITORY_ROOT, RUN_ENVIRONMENT, RUNS_DIRECTORY, SESSION_MODEL
+from app.config import REPOSITORY_ROOT, RUNS_DIRECTORY
 from app.sandbox import KICKOFF_PROMPT
-from app.utilities import content_hash, format_validation_errors, now_text, read_json, write_atomic
+from app.utilities import content_hash, format_validation_errors, now_text, write_atomic
 from app.web import auth, console, console_permissions, usage, voices
 from app.workflow import reshuffle, run_workspace, templates
 from app.workflow.approvals import ApprovalBlocked, approve_checkpoint
@@ -444,19 +441,7 @@ def create_app(runs_directory: Path = RUNS_DIRECTORY, sign_in_token: str | None 
     @app.get("/api/runs/{run}/console", response_model=ConsoleView, dependencies=[Depends(signed_in_account)])
     def console_view(run: str) -> ConsoleView:
         folder = run_folder(run)
-        settings = read_json(RUN_ENVIRONMENT / "settings.json") or {}
-        rules = {key: list(settings.get("permissions", {}).get(key, [])) for key in ("allow", "deny")}
-        return ConsoleView(
-            busy=console.is_busy(folder),
-            entries=console.history(folder),
-            kickoff=KICKOFF_PROMPT,
-            settings=console.load_settings(folder).model_copy(update={"allowed": console_permissions.allowed(folder)}),
-            session=console.session_info(folder),
-            pending=console_permissions.pending(folder),
-            rules=rules,
-            default_model=SESSION_MODEL,
-            spend_usd=load_state(folder).spend_usd,
-        )
+        return ConsoleView(busy=console.is_busy(folder), entries=console.history(folder), kickoff=KICKOFF_PROMPT)
 
     @app.post("/api/runs/{run}/console", dependencies=[Depends(signed_in_account)])
     def console_turn(run: str, turn: ConsoleInput, request: Request) -> StreamingResponse:
@@ -488,31 +473,6 @@ def create_app(runs_directory: Path = RUNS_DIRECTORY, sign_in_token: str | None 
             if not free:
                 raise ApiProblem(409, "Claude is still working: stop it first, then start a new conversation")
             console.clear(folder)
-        return Response(status_code=204)
-
-    @app.put(
-        "/api/runs/{run}/console/settings", response_model=ConsoleSettings, dependencies=[Depends(signed_in_account)]
-    )
-    def console_settings(run: str, change: ConsoleSettingsInput) -> ConsoleSettings:
-        folder = run_folder(run)
-        settings = console.load_settings(folder)
-        if change.model is not None:
-            settings.model = change.model
-        if change.mode is not None:
-            settings.mode = change.mode
-        console.save_settings(folder, settings)
-        return settings.model_copy(update={"allowed": console_permissions.allowed(folder)})
-
-    @app.post(
-        "/api/runs/{run}/console/permissions/{prompt}", status_code=204, dependencies=[Depends(signed_in_account)]
-    )
-    def console_permission_answer(run: str, prompt: str, decision: PermissionAnswer) -> Response:
-        try:
-            console_permissions.answer(run_folder(run), prompt, decision.decision, decision.note.strip())
-        except KeyError as missing:
-            raise ApiProblem(404, "This permission prompt was already answered or has ended") from missing
-        except ValueError as refused:
-            raise ApiProblem(409, str(refused)) from refused
         return Response(status_code=204)
 
     @app.get("/api/voices", response_model=VoiceList, dependencies=[Depends(signed_in_account)])

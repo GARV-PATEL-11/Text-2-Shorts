@@ -147,14 +147,14 @@ def test_a_session_cannot_plant_settings_hooks_or_skills_that_run_on_the_host_la
     settings = len(turn) - 1 - turn[::-1].index(str(claude / "settings.json"))
     assert turn[settings - 1].endswith("no-settings.json")  # F13: the user's own plugins and hooks stay out of runs
     assert "--new-session" in turn  # no terminal of the server's to type into (TIOCSTI)
-    from app.web.console_permissions import ANSWER_SECONDS
+    from app.web.console_permissions import VOICE_SECONDS
 
-    # Claude Code's own MCP call limit (60 s by default) must outlast Faraday's wait for the user's click
+    # Claude Code's own MCP call limit (60 s by default) must outlast the host-side voice tool
     # headless `claude -p` abandons background subagents after 10 minutes: subagents must run in the foreground
     at = turn.index("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
     assert turn[at - 1 : at + 2] == ["--setenv", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1"]
     timeout_ms = turn[turn.index("MCP_TOOL_TIMEOUT") + 1]
-    assert turn[turn.index("MCP_TOOL_TIMEOUT") - 1] == "--setenv" and int(timeout_ms) > ANSWER_SECONDS * 1000
+    assert turn[turn.index("MCP_TOOL_TIMEOUT") - 1] == "--setenv" and int(timeout_ms) > VOICE_SECONDS * 1000
     assert "--new-session" not in build_jail_command(Path("/tmp/run"), ["claude"], interactive=True)
 
 

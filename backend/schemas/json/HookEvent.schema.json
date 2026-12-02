@@ -113,6 +113,32 @@
       "default": null,
       "description": "set when the call comes from a subagent, absent in the session",
       "title": "Agent Id"
+    },
+    "agent_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the calling subagent's type (scene-builder, \u2026), with agent_id",
+      "title": "Agent Type"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "PostToolUseFailure: why the call failed",
+      "title": "Error"
     }
   },
   "required": [

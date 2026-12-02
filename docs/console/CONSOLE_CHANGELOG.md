@@ -30,3 +30,20 @@
 
 - Wrappers matched by program name; one-word allowances exact; ClaudePanel prompt liveness; no double-applied batch;
   unsent messages restored; last streamed words flushed with the next event.
+
+## Simplified, app-like console (2026-12-02)
+
+The Claude Code–parity console became a plain conversation (user request: "a simple, autonomous application rather
+than a developer terminal"):
+- **Auto mode only.** Every routine call (Bash, edits, renders, validation) runs without a prompt inside the run's
+  jail; questions still come to the user; decisions are at the checkpoints. No model, effort or mode controls; the
+  permission prompts, session allowances, `PUT /console/settings` and the permission-answer endpoint are gone.
+- **What the page shows** (backend `console.PageView`): the user's messages, Claude's replies and questions, one short
+  step line per change of activity ("Writing the script…", "Rendering a preview…", "Recording the narration…"), a ✓
+  when a turn is done and plain-English problems. Tool calls, commands, output, permission lines, token and cost
+  figures stay in `console.jsonl` and the log (one line per turn with tokens and timings).
+- **Frontend:** status bar, permission dialog, tool blocks, diffs, `/model` `/plan` `/permissions` `/status` `/diff`
+  `/skills` `/agents`, `@` files, Shift+Tab and Ctrl+O removed; `/help`, `/clear`, `/stop` remain.
+- **Session instructions:** short plain messages; fix and retry quietly; one plain sentence when something cannot
+  be fixed; nothing reported done unless verified.
+- `frontend/e2e/console.e2e.mjs` still drives the old console and needs rewriting against the new one.

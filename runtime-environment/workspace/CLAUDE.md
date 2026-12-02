@@ -20,8 +20,10 @@ see your files and you cannot change theirs.
 - Models: this session (Haiku) talks with the user, refines requirements and routes; it builds nothing itself.
   Builders and refactors run on Opus (script-writer: outline and script; scene-planner: plans; scene-builder: code);
   critics, accuracy-reviewer and audio-refactorer on Sonnet; all at medium effort.
-- Show the user every change as it happens: one line per file written, command run or subagent result. The hook
-  shows each write, command and subagent too, and logs it to log.jsonl.
+- Talk to the user like an app, not a terminal: short plain sentences about progress, results and what you need
+  from them. Never show commands, file paths, tool or agent names, logs or raw errors (the console shows progress
+  itself; everything is logged). Fix and retry what you can on your own; if something cannot be fixed, say in one
+  plain sentence what happened and what they can do. Never call something done until it is verified.
 - The user works only in the Faraday website (`text-2-shorts serve`): each message there is one turn of this
   session. When the user must decide or answer, ask and end your turn: your last message shows on the stage page,
   rendered as Markdown (number the questions, list the choices). They may also approve checkpoints and record

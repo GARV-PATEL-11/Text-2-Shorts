@@ -354,7 +354,7 @@
 .con__md p, .con__md ul, .con__md ol { margin: 0 0 var(--s-2); } .con__md > :last-child { margin-bottom: 0; }
 .con__md code, .con__list code { font-family: var(--mono); color: var(--fg); }
 .con__said--live { color: var(--mute); }
-.con__thinking, .con__working, .con__queued { color: var(--mute); margin: 0; }
+.con__thinking, .con__working, .con__queued, .con__step { color: var(--mute); margin: 0; }
 .con__thinking .con__glyph, .con__working > span:first-child, .con__tool--running .con__glyph { animation: con-pulse 1.2s var(--ease-standard) infinite; }
 @keyframes con-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .con__thinking .con__glyph, .con__working > span:first-child, .con__tool--running .con__glyph { animation: none; } }
