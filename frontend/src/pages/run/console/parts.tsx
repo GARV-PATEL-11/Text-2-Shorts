@@ -5,8 +5,8 @@ import { contextShare } from "./fold";
 import { Diff } from "./Transcript";
 import { editDiff } from "./diff";
 
-const MODE: Record<ConsoleMode, string> = { default: "⏸ Manual Mode On", acceptEdits: "⏵⏵ Accept Edits On", plan: "⏸ Plan Mode On" };
-export const MODES: ConsoleMode[] = ["default", "acceptEdits", "plan"];
+const MODE: Record<ConsoleMode, string> = { default: "⏸ Manual Mode On", acceptEdits: "⏵⏵ Accept Edits On", plan: "⏸ Plan Mode On", auto: "⏵⏵ Auto Mode On" };
+export const MODES: ConsoleMode[] = ["default", "acceptEdits", "auto", "plan"];
 export const modeName = (mode: ConsoleMode) => MODE[mode].replace(/^\S+ /, "").replace(/ On$/, "");
 
 export function StatusLine({ mode, pendingMode, model, stats, spend, busy, empty, cwd, detail, onCycleMode, onHelp }: {

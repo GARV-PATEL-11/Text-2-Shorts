@@ -37,7 +37,7 @@ class ClipBuild(Strict):
     at: str = ""
 
 
-ConsoleMode = Literal["default", "acceptEdits", "plan"]
+ConsoleMode = Literal["default", "acceptEdits", "plan", "auto"]  # auto: Claude Code asks only when its classifier must
 
 
 class ConsoleSettings(Strict):

@@ -42,7 +42,7 @@ export interface ConsoleEntry {
   id?: string | null; tool?: string | null; input?: Record<string, unknown> | null; is_error?: boolean;
   duration_ms?: number | null; stats?: TurnStats | null; rule?: string | null;
 }
-export type ConsoleMode = "default" | "acceptEdits" | "plan";
+export type ConsoleMode = "default" | "acceptEdits" | "plan" | "auto";
 export interface ConsoleSettings { model?: string | null; mode: ConsoleMode; allowed: string[] }
 export interface ConsoleSession { session_id: string; model: string; cwd: string; permission_mode: string; slash_commands: string[]; skills: string[]; agents: string[]; tools: string[] }
 export interface ConsoleView {
