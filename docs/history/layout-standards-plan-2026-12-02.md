@@ -269,3 +269,27 @@ Steps 1–3 fix the live bugs (the missing subtitle band and the title crossing 
 - No new layout engine or constraint solver: zones are boxes and helpers place things in them.
 - No per-video layout configuration in the UI: the template already varies inset, type and subtitles, and the zones follow.
 - No new agent: the existing planner, builder, probe and critics use one standard.
+
+## Status (2026-12-02, branch `layout-standards`, not pushed)
+| Step | Commit | Result |
+|---|---|---|
+| 1 Layout source | 1779fb4 | `video_settings.layout()`; margin element (minimal 0.3 / standard 0.5 / comfortable 0.75); subtitle band measured from the style; brief gives the whole safe area + zones |
+| 2 Helpers | ac3e610 | `self.zone/place/fit/text/math/title/caption/label/flow/axes/derivation/bridge` in the harness |
+| 3 Reference | 21f74bf | `references/layout-standards.md` generated (LG1-LG10, zones, patterns, type, spacing, reading time, helpers) |
+| 4 Prompts | ac2b21b | one zone vocabulary everywhere; decisions applied (title per scene, BRIDGE, fade rule, reading time); audit fixes |
+| 5 Plan schema + validator | a87449f | `ClipPlan.layout`; `layout_problems` (pattern, zones, BRIDGE from s02, no fade with carry-over) |
+| 6 Probe + lint | 7dab633 | margin from the template, `IN_BRAND_BAND`, `TINY_TEXT` inside groups; lint WARNs for literal colours, sizes, frame positions, coordinates |
+| 7-8 Critics + loop | c9bd1fa | critics cite the standard; rebuilds get the last check findings; writers get every error; planner refactors re-run K1-K14 |
+| 9 Golden scenes + measurement | (this commit) | one clip per pattern renders through the harness with no probe error at the smallest and largest type; the Fourier scenes, built before the standard, would need rebuilds (see below) |
+
+**Measured on the Fourier run's scenes** (probe ERROR events, one per snapshot; lint WARNs): s01 none · s02 subtitle band 6 ·
+s03 subtitle band 10 · s04 outside the safe area 728, subtitle band 110 · s05 outside 23 · s06 outside 308, Faraday mark
+band 91, subtitle band 115 · s07 outside 93, subtitle band 2; every scene uses to_edge or frame maths (1-9 each).
+Causes: the band now reserves the template's two-line subtitles (the old reserve was too small, so videos forced one
+line), the double border makes the margin 0.55, s06 had content in the mark's band nothing checked, and every scene
+placed things by hand. New runs use the helpers.
+
+**Open:** lint WARN → ERROR once new scenes are clean; asking the user at a critique loop's cap (iterative-refinement
+review item 2); zone membership, pattern budget and shapes over text are judged by X13, the validator and the critics,
+not the probe (no reliable signal); helper duplicates (`luminance` etc.) stay, because `look_renderer` runs alone in the
+render sandbox.

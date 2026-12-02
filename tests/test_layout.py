@@ -246,3 +246,88 @@ def test_a_rebuild_is_told_what_the_last_checks_found(tmp_path):
     summary = scene_code.last_findings(checks)
     assert "probe: ERROR IN_BRAND_BAND, WARN TINY_TEXT" == summary
     assert scene_code.last_findings(tmp_path / "none") == "none"
+
+
+GOLDEN = '''from manim import *
+
+
+class Scene01(Scene):
+    def construct(self):
+        for clip in (self._clip_1, self._clip_2, self._clip_3, self._clip_4, self._clip_5, self._clip_6, self._clip_7,
+                     self._clip_8, self._clip_9):
+            clip()
+            self.play(*[FadeOut(m) for m in self.content() if m is not getattr(self, "_subtitle", None)], run_time=0.3)
+
+    def _clip_1(self):  # TITLE_CARD
+        self.add(self.title("How the Fourier Transform Works"),
+                 self.place(self.text("Every sound is a pile of simple waves", "heading"), "MAIN"))
+        self.wait(0.3)
+
+    def _clip_2(self):  # BRIDGE
+        self.add(self.bridge("Adding waves", "Finding the frequencies"))
+        self.wait(0.3)
+
+    def _clip_3(self):  # FOCUS
+        wave = self.place(FunctionGraph(lambda x: np.sin(2 * x), x_range=[-6, 6]), "MAIN")
+        self.add(wave, self.caption("One pure tone"))
+        self.wait(0.3)
+
+    def _clip_4(self):  # EXPLAIN
+        wave = self.place(FunctionGraph(lambda x: np.sin(3 * x), x_range=[-6, 6]), "MAIN_NARROW")
+        self.add(wave, self.derivation(["f = 3\\\\,\\\\text{Hz}", "T = 1/3\\\\,\\\\text{s}"], "SIDE"))
+        self.wait(0.3)
+
+    def _clip_5(self):  # COMPARE
+        left = self.place(FunctionGraph(lambda x: np.sin(2 * x), x_range=[-3, 3]), "LEFT")
+        right = self.place(FunctionGraph(lambda x: np.sin(5 * x), x_range=[-3, 3]), "RIGHT")
+        self.add(left, right, self.label(left, "low"), self.label(right, "high"))
+        self.wait(0.3)
+
+    def _clip_6(self):  # FLOW
+        steps = self.flow(["Signal", "Multiply", "Add up", "Score", "Plot"])
+        self.add(steps)
+        self.wait(0.3)
+
+    def _clip_7(self):  # GRAPH
+        axes, labels = self.axes("MAIN_NARROW", (0, 10, 1), (0, 1, 0.5), "frequency (Hz)", "strength")
+        self.add(axes, labels, self.place(self.text("spike at 3 Hz", "label"), "SIDE"))
+        self.wait(0.3)
+
+    def _clip_8(self):  # DERIVATION
+        self.add(self.derivation(["s(f) = \\\\int x(t) e^{-2\\\\pi i f t} dt", "s(3) = 1", "s(7) = 0"], "MAIN"))
+        self.wait(0.3)
+
+    def _clip_9(self):  # SUMMARY
+        items = VGroup(*[self.text(t, "body") for t in ("Waves add", "Scores find them", "The spectrum shows them")])
+        self.add(self.place(items.arrange(DOWN, aligned_edge=LEFT), "MAIN"))
+        self.wait(0.3)
+'''
+
+
+def test_every_pattern_built_with_the_helpers_renders_with_no_probe_error(tmp_path):
+    """Golden scene: one clip per layout pattern, through the harness, checked by the probe (with subtitles on)."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[1] / "backend"
+    runtime = Path(os.environ["TEXT_2_SHORTS_RUNTIME_TEMPLATE"])
+    for name in ("look_renderer.py", "faraday-logo.svg"):
+        shutil.copy(backend / "templates" / name, runtime / name)
+    scene = tmp_path / "s01"
+    scene.mkdir()
+    (scene / "scene_code.py").write_text(GOLDEN)
+    subprocess.run([sys.executable, str(backend / "tools" / "scene_harness.py"), "compose", str(scene), "--scene-id",
+                    "s01"], check=True)  # fmt: skip
+    for typography in ("compact", "lecture_xl"):  # the smallest and the largest type scale
+        look = drawn_look(typography=typography)
+        result = subprocess.run(
+            [sys.executable, str(backend / "tools" / "layout_probe.py"), "scene.py", "Scene01", "--json"],
+            cwd=scene, capture_output=True, text=True, env={**os.environ, "TEXT_2_SHORTS_LOOK": json.dumps(look)},
+        )  # fmt: skip
+        report = json.loads(result.stdout)
+        errors = [finding for finding in report["findings"] if finding["severity"] == "ERROR"]
+        assert errors == [], (typography, errors)
