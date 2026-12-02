@@ -601,3 +601,16 @@ def test_renders_inside_the_session_jail_run_without_a_nested_jail_when_none_can
     turn = sandbox.build_jail_command(Path("/tmp/run"), ["claude", "-p"])
     assert turn[turn.index("TEXT_2_SHORTS_SESSION_JAIL") - 1 : turn.index("TEXT_2_SHORTS_SESSION_JAIL") + 2] == [
         "--setenv", "TEXT_2_SHORTS_SESSION_JAIL", "1"]  # fmt: skip
+
+
+def test_the_jail_self_check_passes_here_and_reports_a_broken_jail(monkeypatch):  # F9: serve says it at startup
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if not (shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"]).returncode == 0):
+        pytest.skip("needs a working bubblewrap")
+    assert sandbox.jail_self_check() is None
+    monkeypatch.setattr(sandbox, "build_jail_command", lambda run, command: ["sh", "-c", "echo broken >&2; exit 1"])
+    assert sandbox.jail_self_check() == "broken"

@@ -10,6 +10,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from app.config import (
@@ -183,6 +184,21 @@ def build_jail_command(run: Path, command: list[str], interactive: bool = False)
         *command,
     ]
     return argv
+
+
+def jail_self_check() -> str | None:
+    """What a run session needs first, tried once in a throwaway jail: `text-2-shorts` starts (F8) and the plugin data
+    folder Claude Code makes before every hook can be made (F12). None when both work, else what failed: both broke
+    silently in the Fourier run, taking every hook with them (F9)."""
+    with tempfile.TemporaryDirectory(prefix="faraday-check-") as folder:
+        probe = f"text-2-shorts --help >/dev/null && mkdir -p '{PLUGIN_DATA_DIRECTORY}' && echo ok"
+        try:
+            done = subprocess.run(
+                build_jail_command(Path(folder), ["sh", "-c", probe]), capture_output=True, text=True, timeout=60
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return f"the run jail did not start: {error}"
+    return None if done.stdout.strip() == "ok" else (done.stderr.strip() or done.stdout.strip() or "no output")[-500:]
 
 
 KICKOFF_PROMPT = "Produce this video: follow the text-2-shorts-produce skill from the current state."
