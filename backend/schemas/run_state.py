@@ -76,6 +76,11 @@ class RunState(Strict):
         default_factory=dict,
         description="each Claude Code session's latest total_cost_usd (cumulative for a resumed session, F27)",
     )
+    session_usage: dict[str, dict] = Field(
+        default_factory=dict,
+        description="each Claude Code session's latest running totals: {models: modelUsage, api_ms: duration_api_ms}, "
+        "so a turn's own tokens and API time are the difference (what the console log shows)",
+    )
     attempts: dict[str, int] = Field(
         default_factory=dict,
         description="a loop's failed tries in a row (build:sNN:<key>, sync:sNN, review:script|plan); at MAX_ATTEMPTS "

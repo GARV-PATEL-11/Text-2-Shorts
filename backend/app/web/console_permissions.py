@@ -12,11 +12,13 @@ probed on Claude Code 2.1.332 (docs/console/CONSOLE_REFERENCE_AND_GAP_ANALYSIS.m
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import shlex
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
@@ -27,6 +29,7 @@ from app.config import REPOSITORY_ROOT, RUN_ENVIRONMENT
 from app.utilities import now_text
 from app.web import console
 
+log = logging.getLogger(__name__)
 TOOL_NAME = "permission"  # → mcp__faraday__permission
 ANSWER_SECONDS = 600
 MAX_WAITING = 8  # prompts one turn may hold open at once (each holds a server thread): 7 parallel agents + the session
@@ -243,7 +246,13 @@ def ask(turn: console.Turn, ident, tool: str, tool_input: dict, tool_use_id: str
         prompt = Prompt(entry=entry, turn=turn, tool_input=tool_input)
         PROMPTS[prompt_id] = prompt
     turn.add(entry)
+    asked_at = time.monotonic()
     answered = prompt.answered.wait(ANSWER_SECONDS)
+    waited = time.monotonic() - asked_at
+    turn.waited += waited  # the turn's log line says how long it waited on the user
+    outcome = {"once": "allowed once", "session": "allowed for the session"}.get(prompt.decision or "", "denied")
+    log.info("%s: permission %s: %s after %.1fs", turn.run.name, describe(tool, tool_input)[:200],
+             outcome if answered else "nobody answered (denied)", waited)  # fmt: skip
     with LOCK:
         PROMPTS.pop(prompt_id, None)
         if not answered:

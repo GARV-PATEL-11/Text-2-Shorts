@@ -140,7 +140,12 @@ class EventReader:
 
     def __init__(self, run: Path):
         self.run = run
-        self.costs_before = dict(load_state(run).session_costs)  # a turn's cost = its session's total − this
+        state = load_state(run)
+        self.costs_before = dict(state.session_costs)  # a turn's cost = its session's total − this
+        self.usage_before = dict(state.session_usage)  # likewise its tokens and API time, per model
+        self.opened = time.monotonic()
+        self.ready_after: float | None = None  # seconds until Claude Code's first event (start-up delay)
+        self.last_result: dict | None = None
         self.started: dict[str, tuple[float, str]] = {}  # tool_use id → (monotonic start, tool name)
         self.context = 0
         self.tools = 0
@@ -152,6 +157,10 @@ class EventReader:
 
     def read(self, event: dict) -> list[ConsoleEntry]:
         kind = event.get("type")
+        if self.ready_after is None:
+            self.ready_after = time.monotonic() - self.opened
+        if kind == "result":
+            self.last_result = event
         if event.get("parent_tool_use_id"):  # a subagent's own work: shown as its Task/Agent call and its result
             return []
         if kind == "system" and event.get("subtype") == "init":
@@ -233,6 +242,16 @@ class EventReader:
                 continue
             ident = str(part.get("tool_use_id"))
             began, name = self.started.pop(ident, (None, None))
+            done = event.get("tool_use_result")
+            if isinstance(done, dict) and done.get("agentType"):  # a subagent handed back: what it took
+                last = done.get("usage") or {}
+                log.info(
+                    "%s: subagent %s (%s) finished in %s · %d tool calls · its last request: %s",
+                    self.run.name, done["agentType"], done.get("resolvedModel", "?"),
+                    duration_text((done.get("totalDurationMs") or 0) / 1000), done.get("totalToolUseCount") or 0,
+                    tokens_text(last.get("input_tokens"), last.get("output_tokens"),
+                                last.get("cache_read_input_tokens"), last.get("cache_creation_input_tokens")),
+                )  # fmt: skip
             shown.append(
                 self.entry(
                     "result",
@@ -282,6 +301,7 @@ class Turn:
         self.process: subprocess.Popen | None = None
         self.stopped = False
         self.ended = False  # set (under console_permissions.LOCK) once its prompts can no longer be answered
+        self.waited = 0.0  # seconds its permission prompts waited for the user (console_permissions.ask)
         self.writing = threading.Lock()
 
     def add(self, entry: ConsoleEntry) -> ConsoleEntry:
@@ -382,12 +402,60 @@ def follow(turn: Turn) -> Iterator[ConsoleEntry]:
             return
 
 
+def duration_text(seconds: float) -> str:
+    """12.3s, 4m12s or 1h05m."""
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes}m{rest:02d}s" if minutes < 60 else f"{minutes // 60}h{minutes % 60:02d}m"
+
+
+def tokens_text(inputs, outputs, cache_read, cache_write) -> str:
+    return (f"in {inputs or 0:,} · out {outputs or 0:,} · cache read {cache_read or 0:,} · "
+            f"cache write {cache_write or 0:,}")  # fmt: skip
+
+
+USAGE_KEYS = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "costUSD")
+
+
+def turn_usage(before: dict, event: dict) -> tuple[dict, int]:
+    """This turn's tokens and cost per model, and its API time: Claude Code reports a resumed session's running totals
+    (modelUsage, duration_api_ms; verified 2026-12-02), so subtract what the session had when the turn started."""
+    was = before.get("models") or {}
+    models = {
+        model: {key: max(0, (now.get(key) or 0) - ((was.get(model) or {}).get(key) or 0)) for key in USAGE_KEYS}
+        for model, now in (event.get("modelUsage") or {}).items()
+    }
+    return models, max(0, int(event.get("duration_api_ms") or 0) - int(before.get("api_ms") or 0))
+
+
+def turn_report(reader: "EventReader", turn: "Turn") -> str:
+    """Where a turn's time and tokens went, for the log: wall time, start-up delay, API time, time waiting on the
+    user's permission clicks, tools, and per model: input, output, cache read, cache write and cost."""
+    parts = [f"in {duration_text(time.monotonic() - reader.opened)}"]
+    timing = [f"Claude Code ready after {duration_text(reader.ready_after or 0)}"]
+    usage = "no usage reported"
+    if reader.last_result:
+        session = str(reader.last_result.get("session_id") or "")
+        models, api_ms = turn_usage(reader.usage_before.get(session) or {}, reader.last_result)
+        timing.append(f"API {duration_text(api_ms / 1000)}")
+        usage = "; ".join(
+            f"{model} {tokens_text(*(u[key] for key in USAGE_KEYS[:4]))} · ${u['costUSD']:.4f}"
+            for model, u in models.items()
+            if any(u.values())
+        ) or usage
+    timing += [f"waiting on you {duration_text(turn.waited)}", f"{reader.tools} tools"]
+    return f"{parts[0]} ({' · '.join(timing)}) · {usage}"
+
+
 def record_spend(run: Path, event: dict) -> None:
     """A result's total_cost_usd is cumulative for its (resumed) Claude Code session, and one turn can emit several
     results (one per async agent): keep each session's latest total; the run's spend is their sum (F27, F18)."""
     session, cost = str(event.get("session_id") or ""), float(event.get("total_cost_usd") or 0)
 
     def change(state):
+        if cost >= state.session_costs.get(session, 0.0):  # the latest running totals (a turn may report twice)
+            state.session_usage[session] = {"models": event.get("modelUsage") or {}, "api_ms": event.get("duration_api_ms") or 0}
         state.session_costs[session] = max(state.session_costs.get(session, 0.0), cost)
         state.spend_usd = round(sum(state.session_costs.values()), 6)
 
@@ -462,18 +530,19 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
                 except subprocess.TimeoutExpired:
                     process.kill()
         if turn.stopped:
-            log.info("%s: console turn stopped by the user", run.name)
+            log.info("%s: console turn stopped by the user %s", run.name, turn_report(reader, turn))
             if reader.streamed.strip():  # what Claude was writing when stopped stays in the transcript
                 turn.add(ConsoleEntry(at=now_text(), role="claude", text=reader.streamed.strip() + " …"))
             turn.add(
                 ConsoleEntry(at=now_text(), role="system", text="Stopped by You. Claude Keeps What It Already Did.")
             )
         elif process.returncode == 0:
-            log.info("%s: console turn finished", run.name)
+            log.info("%s: console turn finished %s", run.name, turn_report(reader, turn))
         else:
             stderr.seek(0)
             reason = said_error[0] or stderr.read()[-600:].strip()  # a usage limit says why in the stream, not stderr
-            log.error("%s: Claude Code stopped (exit %s): %s", run.name, process.returncode, reason)
+            log.error("%s: Claude Code stopped (exit %s): %s · %s", run.name, process.returncode, reason,
+                      turn_report(reader, turn))  # fmt: skip
             if not said_error[0]:  # the reason is on screen already: no second, vaguer line (F59)
                 turn.add(
                     ConsoleEntry(

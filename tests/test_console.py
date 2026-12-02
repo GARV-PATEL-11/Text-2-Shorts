@@ -169,7 +169,10 @@ def wait_pending(client, run, count=1):
     raise AssertionError("no permission prompt appeared")
 
 
-def test_a_permission_prompt_waits_for_the_page_and_allow_once_runs_the_call(running_turn):
+def test_a_permission_prompt_waits_for_the_page_and_allow_once_runs_the_call(running_turn, caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="app.web.console_permissions")
     run, client, turn = running_turn
     results = []
     thread = ask(run, turn, "Bash", {"command": "python3 make.py"}, results)
@@ -184,6 +187,8 @@ def test_a_permission_prompt_waits_for_the_page_and_allow_once_runs_the_call(run
     assert decision(results[0]) == {"behavior": "allow", "updatedInput": {"command": "python3 make.py"}}
     assert [entry.role for entry in turn.entries if entry.role in ("permission", "answer")] == ["permission", "answer"]
     assert client.get(f"/api/runs/{run.name}/console").json()["pending"] == []
+    assert any("python3 make.py" in r.getMessage() and "allowed once after" in r.getMessage() for r in caplog.records)
+    assert turn.waited > 0  # the turn's log line counts the time it waited on the user
 
 
 def test_deny_sends_the_users_note_to_claude(running_turn):
@@ -627,3 +632,52 @@ def test_a_turn_stopped_by_a_usage_limit_says_why_once(web, monkeypatch, tmp_pat
     errors = [entry.text for entry in turn.entries if entry.role == "error"]
     assert errors == ["You've hit your 5-hour limit · resets 1:30am"]  # no vaguer "Stopped Unexpectedly" after it
     assert "5-hour limit" in caplog.text  # and the log says why, not an empty reason
+
+
+def test_a_turn_logs_its_own_tokens_per_model_and_where_its_time_went(web, monkeypatch, tmp_path, caplog):
+    """Claude Code reports a resumed session's running totals (verified 2026-12-02: modelUsage and duration_api_ms
+    grow across resumed turns): the log shows this turn's share, per model, with cache reads and writes."""
+    import logging
+
+    from app.workflow.ledger import update_state
+
+    runs, client = web
+    signed_in(client)
+    run = run_at_cp1(runs)
+    before = {"models": {"claude-haiku-5-5": {"inputTokens": 2, "outputTokens": 4, "cacheReadInputTokens": 12328,
+                                              "cacheCreationInputTokens": 16937, "costUSD": 0.0035}}, "api_ms": 659}  # fmt: skip
+    update_state(run, lambda state: state.session_usage.update({"s1": before}))
+    events = [
+        {"type": "system", "subtype": "init", "session_id": "s1"},
+        {"type": "result", "session_id": "s1", "total_cost_usd": 0.0064, "duration_api_ms": 1336, "modelUsage": {
+            "claude-haiku-5-5": {"inputTokens": 4, "outputTokens": 8, "cacheReadInputTokens": 27994,
+                                 "cacheCreationInputTokens": 30574, "costUSD": 0.0064},
+            "claude-sonnet-5-5": {"inputTokens": 10, "outputTokens": 900, "cacheReadInputTokens": 50000,
+                                  "cacheCreationInputTokens": 2000, "costUSD": 0.05}}},
+    ]  # fmt: skip
+    script = tmp_path / "claude.py"
+    script.write_text("import json\n" + "".join(f"print(json.dumps({e!r}), flush=True)\n" for e in events))
+    monkeypatch.setattr(console, "claude_turn_command", lambda *_args, **_kw: [sys.executable, str(script)])
+    with caplog.at_level(logging.INFO, logger="app.web.console"):
+        turn = console.start_turn(run, "go", base_url="http://127.0.0.1:8765")
+        assert turn.finished.wait(15)
+    line = next(r.getMessage() for r in caplog.records if "console turn finished" in r.getMessage())
+    assert "claude-haiku-5-5 in 2 · out 4 · cache read 15,666 · cache write 13,637" in line  # this turn's share
+    assert "claude-sonnet-5-5 in 10 · out 900 · cache read 50,000 · cache write 2,000" in line  # a subagent's model
+    assert "API 0.7s" in line and "waiting on you 0.0s" in line and "ready after" in line
+
+
+def test_a_subagent_hand_back_is_logged_with_its_time_tools_and_last_request(tmp_path, caplog):
+    import logging
+
+    reader = console.EventReader(tmp_path)
+    reader.started["t1"] = (time.monotonic(), "Agent")
+    done = {"agentType": "scene-builder", "resolvedModel": "claude-opus-5-5", "totalDurationMs": 525311,
+            "totalToolUseCount": 20, "usage": {"input_tokens": 2, "output_tokens": 858,
+            "cache_read_input_tokens": 152989, "cache_creation_input_tokens": 638}}  # fmt: skip (a real hand-back)
+    event = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]},
+             "tool_use_result": done}  # fmt: skip
+    with caplog.at_level(logging.INFO, logger="app.web.console"):
+        reader.results(event)
+    assert ("subagent scene-builder (claude-opus-5-5) finished in 8m45s · 20 tool calls · its last request: "
+            "in 2 · out 858 · cache read 152,989 · cache write 638") in caplog.text
