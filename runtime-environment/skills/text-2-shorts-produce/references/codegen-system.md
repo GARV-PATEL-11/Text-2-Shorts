@@ -86,6 +86,8 @@ Zones (TITLE, MAIN, MAIN_NARROW, SIDE, LEFT, RIGHT, CAPTION, FULL) are boxes: pu
 with the helpers (self.title, self.caption, self.place, self.flow, self.axes, self.derivation, self.bridge,
 self.label). Never compute a position from config.frame_*, never to_edge/to_corner for content, never a
 literal coordinate (rule LG2): ./check fails content in the Faraday mark's band or the subtitle band.
+Never name an attribute or method after a helper (self.title = ... would hide self.title()); keep objects in
+the `o` dict.
 ```
 
 ### 5.4 Position phrases

@@ -190,3 +190,44 @@ def test_the_plan_validator_checks_each_clips_layout(tmp_path):
     plan["clips"][0]["layout"] = {"pattern": "BRIDGE", "zones": {"wave": "MAIN"}}
     plan["clips"][0]["transition_out"] = {"style": "fade", "seconds": 0.3}
     assert any("carries" in p for p in problems())  # 'wave' continues into clip 2: a fade would blink it
+
+
+# ── the probe measures the standard; the static gate flags hand-made layout ────────────────────────────────────
+def probe(tmp_path, body, look):
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    (tmp_path / "scene.py").write_text(f"from manim import *\nclass Check(Scene):\n    def construct(self):\n{body}")
+    tool = Path(__file__).resolve().parents[1] / "backend" / "tools" / "layout_probe.py"
+    result = subprocess.run([sys.executable, str(tool), "scene.py", "Check", "--json"], cwd=tmp_path, capture_output=True,
+                            text=True, env={**os.environ, "TEXT_2_SHORTS_LOOK": json.dumps(look)})  # fmt: skip
+    return {finding["code"] for finding in json.loads(result.stdout)["findings"]}
+
+
+def test_the_probe_fails_a_title_in_the_mark_band_and_finds_tiny_text_inside_groups(tmp_path):
+    look = drawn_look()
+    top = "        self.add(Text('Fourier', font_size=48).to_edge(UP, buff=0.5))\n        self.wait(0.5)\n"
+    assert "IN_BRAND_BAND" in probe(tmp_path, top, look)  # TOP_STRIP/to_edge(UP) sat above y 3.0
+    tiny = "        self.add(VGroup(Square(), Text('tiny', font_size=8)))\n        self.wait(0.5)\n"
+    assert "TINY_TEXT" in probe(tmp_path, tiny, look)  # text inside a group was never checked
+    fine = "        self.add(Text('Fourier', font_size=40))\n        self.wait(0.5)\n"
+    assert not {"IN_BRAND_BAND", "OUT_OF_FRAME", "TINY_TEXT"} & probe(tmp_path, fine, look)
+
+
+def test_the_static_gate_flags_hand_made_layout():
+    from validate_manim_code import layout_lint
+
+    code = "\n".join([
+        'TPL_FOCUS = "#F2C14E"',  # allowed: the role constant (X6)
+        "        title.to_edge(UP)",
+        "        dot.move_to([3.5, 1.0, 0])",
+        "        label = Text('x', font_size=24, color=YELLOW)",
+        '        box.set_fill("#FF0000")',
+        "        # to_edge(UP) in a comment is fine",
+    ])  # fmt: skip
+    found = {(finding["code"], finding["line"]) for finding in layout_lint(code)}
+    assert found == {("FRAME_POSITION", 2), ("LITERAL_POSITION", 3), ("LITERAL_SIZE", 4), ("LITERAL_COLOR", 4),
+                     ("LITERAL_COLOR", 5)}  # fmt: skip

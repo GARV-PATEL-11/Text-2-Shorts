@@ -30,16 +30,16 @@ CLIP_2_SECONDS = 3.2
 
 class Scene01(Scene):
     def _build_objects(self):
-        self.title = Text("Hello").to_edge(UP)
+        self.heading = self.title("Hello")  # the layout helper: TITLE zone, below the Faraday mark
 
     def _clip_1(self):
         self.beat(1)
-        self.play(Write(self.title), run_time=1)
+        self.play(Write(self.heading), run_time=1)
         self.wait(CLIP_1_SECONDS - 1)
 
     def _clip_2(self):
         self.beat(1)
-        self.play(FadeOut(self.title), run_time=0.5)
+        self.play(FadeOut(self.heading), run_time=0.5)
         self.wait(CLIP_2_SECONDS - 0.5)
 
     def construct(self):

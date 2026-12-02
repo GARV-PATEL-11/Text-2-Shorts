@@ -29,6 +29,7 @@ import argparse
 import ast
 import builtins
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -197,6 +198,30 @@ class Validator(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+# Layout standard (references/layout-standards.md LG2, LG4): positions come from the zone helpers, colours from roles,
+# sizes from styles. WARN for now (the plan: ERROR once scenes are clean); hex is fine in a TPL_ constant (X6).
+LAYOUT_LINT = [
+    ("LITERAL_COLOR", r"\b(?:WHITE|BLACK|PURE_(?:RED|GREEN|BLUE)|(?:GRAY|GREY|BLUE|TEAL|GREEN|YELLOW|GOLD|RED|MAROON|"
+     r"PURPLE|PINK|ORANGE)(?:_[A-E])?)\b", "a Manim colour constant: use a TPL_ role colour or role="),
+    ("LITERAL_COLOR", r"^(?!\s*TPL_\w+\s*=).*#[0-9a-fA-F]{6}\b", "a hex colour outside a TPL_ constant: use a role"),
+    ("LITERAL_SIZE", r"\bfont_size\s*=\s*[0-9]", "a literal font_size: use self.text(words, style)"),
+    ("FRAME_POSITION", r"\.to_edge\(|\.to_corner\(|\bconfig\.frame_", "frame-based position: use self.place(mob, zone)"),
+    ("LITERAL_POSITION", r"\.move_to\(\s*(?:np\.array\()?\[\s*-?[0-9.]+\s*,", "a literal coordinate: use self.place(mob, zone)"),
+]
+
+
+def layout_lint(source: str) -> list[dict]:
+    findings = []
+    for number, line in enumerate(source.splitlines(), 1):
+        code = re.sub(r"\s+#.*$", "", line)  # comments may name anything
+        if code.lstrip().startswith("#"):
+            continue
+        for rule, pattern, message in LAYOUT_LINT:
+            if re.search(pattern, code):
+                findings.append({"severity": "WARN", "code": rule, "line": number, "message": message})
+    return findings
+
+
 def validate(source: str, index: dict, class_name: str | None, clips: list[int] | None) -> list[dict]:
     try:
         tree = ast.parse(source)
@@ -238,7 +263,7 @@ def validate(source: str, index: dict, class_name: str | None, clips: list[int] 
                     "message": f"missing clip methods: {[f'_clip_{clip_number}' for clip_number in missing]}",
                 }
             )
-    return validator.findings
+    return validator.findings + layout_lint(source)
 
 
 def main() -> None:
