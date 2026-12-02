@@ -575,3 +575,16 @@ def test_streamed_text_is_sent_in_batches_and_kept_when_the_turn_is_stopped(runn
     assert 1 <= len(partials) < 60  # 60 tokens, far fewer lines
     kept = [entry for entry in console.history(run) if entry.role == "claude"]
     assert kept and kept[-1].text.startswith("one two three") and kept[-1].text.endswith("…")
+
+
+def test_spend_counts_each_sessions_cumulative_cost_once(tmp_path):  # F27: was summed per result event (~13x)
+    from app.workflow.ledger import load_state
+
+    result = lambda session, total: {"type": "result", "session_id": session, "total_cost_usd": total}
+    for event in (result("s1", 0.5), result("s1", 0.5), result("s1", 1.2), result("s2", 0.3)):
+        console.record_spend(tmp_path, event)  # a turn's repeated result, a resumed turn, then a new session
+    state = load_state(tmp_path)
+    assert state.spend_usd == 1.5 and state.session_costs == {"s1": 1.2, "s2": 0.3}
+    reader = console.EventReader(tmp_path)  # the next turn starts from what s1 had cost so far
+    turn_cost = reader.summary(result("s1", 1.9)).stats.cost_usd
+    assert abs(turn_cost - 0.7) < 1e-9  # what this turn cost, not the session's running total

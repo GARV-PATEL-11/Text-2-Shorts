@@ -140,6 +140,7 @@ class EventReader:
 
     def __init__(self, run: Path):
         self.run = run
+        self.costs_before = dict(load_state(run).session_costs)  # a turn's cost = its session's total − this
         self.started: dict[str, tuple[float, str]] = {}  # tool_use id → (monotonic start, tool name)
         self.context = 0
         self.tools = 0
@@ -249,7 +250,10 @@ class EventReader:
         model, details = next(iter(models.items()), ("", {}))
         stats = TurnStats(
             model=model,
-            cost_usd=float(event.get("total_cost_usd") or 0),
+            cost_usd=max(
+                0.0,
+                float(event.get("total_cost_usd") or 0) - self.costs_before.get(str(event.get("session_id") or ""), 0.0),
+            ),
             duration_ms=int(event.get("duration_ms") or 0),
             context_tokens=self.context,
             context_window=int(details.get("contextWindow") or 0),
@@ -378,6 +382,19 @@ def follow(turn: Turn) -> Iterator[ConsoleEntry]:
             return
 
 
+def record_spend(run: Path, event: dict) -> None:
+    """A result's total_cost_usd is cumulative for its (resumed) Claude Code session, and one turn can emit several
+    results (one per async agent): keep each session's latest total; the run's spend is their sum (F27, F18)."""
+    session, cost = str(event.get("session_id") or ""), float(event.get("total_cost_usd") or 0)
+
+    def change(state):
+        state.session_costs[session] = max(state.session_costs.get(session, 0.0), cost)
+        state.spend_usd = round(sum(state.session_costs.values()), 6)
+
+    if cost:
+        update_state(run, change)
+
+
 def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
     """One turn: the user's message, then what Claude Code does as it happens. The caller holds turn_lock; the process
     is stopped if the turn ends early, and its stderr goes to a file (a full pipe would hang it)."""
@@ -413,10 +430,8 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
                         run, lambda state, session_id=session_id: setattr(state, "console_session", session_id)
                     )
                 usage.record(event)  # the usage limits on Home follow every turn
-                if event.get("type") == "result" and (cost := event.get("total_cost_usd")):  # the profile's net spend
-                    update_state(
-                        run, lambda state, cost=cost: setattr(state, "spend_usd", state.spend_usd + float(cost))
-                    )
+                if event.get("type") == "result":  # the profile's net spend
+                    record_spend(run, event)
                 try:
                     shown = reader.read(event)
                 except Exception:  # one odd event never ends the turn

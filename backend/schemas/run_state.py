@@ -71,7 +71,11 @@ class RunState(Strict):
     name: str | None = Field(
         None, max_length=120, description="the user's name for the run (None: named from its topic)"
     )
-    spend_usd: float = Field(0.0, ge=0, description="what its console turns cost, as Claude Code reports each turn")
+    spend_usd: float = Field(0.0, ge=0, description="what its console turns cost: the sum of session_costs")
+    session_costs: dict[str, float] = Field(
+        default_factory=dict,
+        description="each Claude Code session's latest total_cost_usd (cumulative for a resumed session, F27)",
+    )
     attempts: dict[str, int] = Field(
         default_factory=dict,
         description="a loop's failed tries in a row (build:sNN:<key>, sync:sNN, review:script|plan); at MAX_ATTEMPTS "
