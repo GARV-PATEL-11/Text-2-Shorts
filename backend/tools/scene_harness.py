@@ -88,11 +88,10 @@ class {cls}(_Generated):
             return
         style, start, shown = _LOOK["subtitles"]["style"], self.renderer.time, [None]
         pages, page = [], []
-        # ponytail: one line per screenful: two lines overflow the template's reserved band (2-line top y -2.83 vs band
-        # top -2.88 with the border inset), onto content placed at the safe-area bottom; restore max_lines when
-        # position.reserve accounts for the border inset
+        # a screenful holds up to the style's max_lines: layout.subtitle_band reserves room for all of them (F50)
+        per_page = style["max_chars_per_line"] * (style["max_lines"] if "layout" in _LOOK else 1)
         for index in range(len(words)):
-            if page and len(" ".join(words[i][0] for i in page + [index])) > style["max_chars_per_line"]:
+            if page and len(" ".join(words[i][0] for i in page + [index])) > per_page:
                 pages.append(page)
                 page = []
             page.append(index)

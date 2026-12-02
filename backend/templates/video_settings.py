@@ -24,7 +24,7 @@ DEFAULT_TEMPLATE = "obsidian"
 VISUAL = (
     "theme_mode", "frame", "background_type", "background_color", "grid_type", "grid_color", "grid_opacity",
     "primary_palette", "secondary_palette", "accent_color", "text_font", "math_font", "typography", "border_style",
-    "border_color",
+    "border_color", "margin",
 )  # fmt: skip
 SOUND = ("voice", "speaking_speed", "narration_tone", "subtitles", "subtitle_style", "caption_position",
          "word_highlighting")  # fmt: skip
@@ -39,6 +39,107 @@ FRAME_HALF_HEIGHT = 4.0  # Manim's 16:9 frame is 14.22 × 8 units
 def content_top(inset: float) -> float:
     """The highest y content may reach: below the Faraday mark's band at the top of the frame."""
     return round(FRAME_HALF_HEIGHT - inset - BRAND["height"] - BRAND["gap"], 2)
+
+
+# ── layout: the one source of where things go (docs/history/layout-standards-plan-2026-12-02.md) ──────────────
+# Measured with Manim 0.20.1 and the kit's fonts: a line of text is 0.0126 units tall per point (0.0135 with leading);
+# an average character is 0.0060-0.0070 units wide per point (0.0078 keeps the widest fonts inside the limit).
+LINE_PER_POINT, CHAR_PER_POINT = 0.0135, 0.0078
+SPACE = {"tight": 0.1, "normal": 0.25, "loose": 0.5, "arrow_buff": 0.25, "stroke": {"thin": 1, "normal": 2, "bold": 4,
+         "heavy": 6}, "dot": {"small": 0.04, "normal": 0.08, "large": 0.12}}  # fmt: skip
+Z = {"backdrop": -100, "content": 0, "emphasis": 100, "caption": 200, "border": 400, "subtitles": 500}
+READING = {"words_per_second": 3.0, "formula_symbol_seconds": 0.15, "diagram_part_seconds": 0.4, "floor": 0.8}
+SIDE_FRACTION = 0.35  # of the main area's width, when a side panel is used
+# Each clip uses one pattern: which zones it may fill, and how much may be on screen at once.
+PATTERNS = {
+    "TITLE_CARD": {"zones": ["TITLE", "MAIN"], "text_blocks": 2, "diagrams": 0},
+    "BRIDGE": {"zones": ["MAIN"], "text_blocks": 2, "diagrams": 1},
+    "FOCUS": {"zones": ["MAIN", "CAPTION"], "text_blocks": 1, "diagrams": 1},
+    "EXPLAIN": {"zones": ["MAIN_NARROW", "SIDE", "CAPTION"], "text_blocks": 2, "diagrams": 1},
+    "COMPARE": {"zones": ["LEFT", "RIGHT", "CAPTION"], "text_blocks": 2, "diagrams": 2},
+    "FLOW": {"zones": ["MAIN", "CAPTION"], "text_blocks": 1, "diagrams": 1, "nodes_per_row": 4, "rows": 2},
+    "GRAPH": {"zones": ["MAIN_NARROW", "SIDE", "CAPTION"], "text_blocks": 2, "diagrams": 1, "curves": 2},
+    "DERIVATION": {"zones": ["MAIN", "SIDE"], "text_blocks": 1, "diagrams": 1, "lines": 4},
+    "SUMMARY": {"zones": ["MAIN"], "text_blocks": 3, "diagrams": 0},
+}
+
+
+def inset_of(look: dict) -> float:
+    """Room content keeps from the edges: the template's margin preset, and always clear of a drawn border."""
+    return round(max(look["margin"]["inset"], look["border_style"].get("inset", 0) + 0.1), 2)
+
+
+def subtitle_band(look: dict, frame_height: float) -> tuple[float, float] | None:
+    """(y_low, y_high) of burned-in subtitles at their tallest (every line the style allows, its box and padding),
+    plus a clearance; None when subtitles are off. The same edge offset look_renderer.subtitle uses."""
+    if not look["subtitles"].get("burn_in", False):
+        return None
+    style, position = look["subtitle_style"], look["caption_position"]
+    height = style["max_lines"] * style["font_size"] * LINE_PER_POINT + (1.4 * style["padding"] if style.get("box") else 0)
+    edge = max(position["edge_offset"], look["border_style"].get("inset", 0) + 0.05)
+    half, clearance = frame_height / 2, SPACE["normal"]
+    if position["anchor"] == "top":
+        return round(half - edge - height - clearance, 2), half
+    return -half, round(-half + edge + height + clearance, 2)
+
+
+def layout(look: dict) -> dict:
+    """Where everything goes, in Manim units, for this template: the safe area (inside the margin, below the Faraday
+    mark, clear of the subtitles), named zones as boxes [x0, y0, x1, y1], text sizes and how many characters fit, the
+    spacing ladder, z layers, the minimum reading time and the clip patterns. The planner, the scene code (through the
+    harness), the probe and the critics all read this, so a rule is stated once."""
+    height = 2 * FRAME_HALF_HEIGHT
+    width = round(height * 16 / 9, 2)
+    inset = inset_of(look)
+    x0, x1 = round(-width / 2 + inset, 2), round(width / 2 - inset, 2)
+    y0, y1 = round(-height / 2 + inset, 2), content_top(inset)
+    band = subtitle_band(look, height)
+    if band and band[0] < 0:
+        y0 = max(y0, band[1])
+    elif band:
+        y1 = min(y1, band[0])
+    sizes, gap = look["typography"]["sizes"], SPACE["normal"]
+    title_h = round(sizes["title"] * LINE_PER_POINT + gap, 2)
+    caption_h = round(sizes["caption"] * LINE_PER_POINT + gap, 2)
+    main = [x0, round(y0 + caption_h + gap, 2), x1, round(y1 - title_h - gap, 2)]
+    side_x = round(x1 - (x1 - x0) * SIDE_FRACTION, 2)
+    middle = round((x0 + x1) / 2, 2)
+    zones = {
+        "FULL": [x0, y0, x1, y1],
+        "TITLE": [x0, round(y1 - title_h, 2), x1, y1],
+        "MAIN": main,
+        "MAIN_NARROW": [x0, main[1], round(side_x - gap, 2), main[3]],
+        "SIDE": [side_x, main[1], x1, main[3]],
+        "LEFT": [x0, main[1], round(middle - gap / 2, 2), main[3]],
+        "RIGHT": [round(middle + gap / 2, 2), main[1], x1, main[3]],
+        "CAPTION": [x0, y0, x1, round(y0 + caption_h, 2)],
+    }
+    chars = {
+        zone: {style: int((box[2] - box[0]) / (sizes[style] * CHAR_PER_POINT)) for style in ("heading", "body", "label")}
+        for zone, box in zones.items()
+    }
+    return {
+        "frame": {"width": width, "height": height, "aspect": "16:9"},
+        "inset": inset,
+        "safe": {"x_min": x0, "x_max": x1, "y_min": y0, "y_max": y1},
+        "brand_band_y": content_top(inset),
+        "subtitle_band": list(band) if band else None,
+        "zones": zones,
+        "type": {"sizes": sizes, "line_spacing": look["typography"].get("line_spacing", 1),
+                 "min_size": min(sizes["label"], sizes["caption"]), "max_chars": chars},  # fmt: skip
+        "space": SPACE,
+        "z": Z,
+        "reading": READING,
+        "patterns": PATTERNS,
+    }
+
+
+def min_hold(kind: str, amount: int) -> float:
+    """The least time an element stays readable on screen: text by its words, a formula by its symbols, a diagram by
+    its parts. The planner sets the actual hold to suit the visual, never below this."""
+    per = {"text": 1 / READING["words_per_second"], "formula": READING["formula_symbol_seconds"],
+           "diagram": READING["diagram_part_seconds"]}[kind]  # fmt: skip
+    return round(max(READING["floor"], amount * per), 2)
 
 
 # The elements a user may set to their own value, and what the value is: it becomes an override of the variant.
@@ -70,6 +171,11 @@ def library() -> dict[str, dict]:
         name: {**{k: v for k, v in spec.items() if k != "variants"}, "variants": {v["id"]: v for v in spec["variants"]}}
         for name, spec in elements.items()
     }
+
+
+def chosen(template: dict, lib: dict, name: str) -> str:
+    """The variant a template picked, else the element's default (a template saved before the element existed)."""
+    return template["elements"].get(name) or lib[name]["default"]
 
 
 def starter(name: str) -> dict:
@@ -123,7 +229,7 @@ def problems(template: dict) -> list[str]:
     """What makes a template unusable: unknown or missing elements and variants, bad custom values, unreadable text."""
     lib, chosen = library(), template.get("elements", {})
     errors = [f"unknown element {name}" for name in chosen if name not in lib]
-    errors += [f"{name}: not set" for name in ELEMENTS if name not in chosen]
+    errors += [f"{name}: not set" for name in ELEMENTS if name not in chosen and "default" not in lib[name]]
     errors += [
         f"{name}: {chosen[name]} is not one of {', '.join(lib[name]['variants'])}"
         for name in ELEMENTS
@@ -215,7 +321,7 @@ def resolve(template: dict) -> dict:
     """Every element's full settings for the chosen variant (overrides merged), plus the mode's colours: the kit's
     toned for the mode (mode_tones), then the user's own background and accent exactly as given."""
     lib, overrides = library(), template.get("overrides", {})
-    variants = {name: lib[name]["variants"][template["elements"][name]] for name in ELEMENTS}
+    variants = {name: lib[name]["variants"][chosen(template, lib, name)] for name in ELEMENTS}
     look = {name: merge(variant, overrides.get(name, {})) for name, variant in variants.items()}
     mode = look["theme_mode"]["id"]
     roles = {
@@ -259,8 +365,8 @@ def background_colour(look: dict) -> str:
 def brief(template: dict) -> str:
     """The template's rules for the scene-builder (its task) and the scene-planner."""
     look = resolve(template)
-    sizes = look["typography"]["sizes"]
-    inset = max(0.5, look["border_style"].get("inset", 0))
+    sizes, plan = look["typography"]["sizes"], layout(look)
+    safe, zones = plan["safe"], plan["zones"]
     return "\n".join(
         [
             (
@@ -273,9 +379,13 @@ def brief(template: dict) -> str:
             + ", ".join(f"{style} {sizes[style]}" for style in TEXT_STYLES)
             + f"; MathTex/Tex font_size {sizes['math']}; line_spacing {look['typography'].get('line_spacing', 1)}.",
             (
-                f"SAFE AREA: keep everything {inset} units inside the frame edges, and below y = {content_top(inset)}: "
-                "the Faraday mark sits in the top-right corner of every frame (the harness draws it)."
+                f"SAFE AREA: x {safe['x_min']} to {safe['x_max']}, y {safe['y_min']} to {safe['y_max']} (margin "
+                f"{plan['inset']}; the top stays below the Faraday mark"
+                + (", the bottom above the burned-in subtitles" if plan["subtitle_band"] else "")
+                + "). Nothing may leave it."
             ),
+            "ZONES [x0, y0, x1, y1]: " + "; ".join(f"{name} {box}" for name, box in zones.items())
+            + ". Use them by name (references/layout-standards.md); never compute positions from the frame.",
             "Never set the background or invent colours or sizes outside these.",
         ]
     )
@@ -290,7 +400,7 @@ def settings(template: dict) -> dict:
         "font": look["text_font"]["family"],
         "sizes": look["typography"]["sizes"],
         "math_preamble": look["math_font"].get("preamble", ""),
-        "inset": max(0.5, look["border_style"].get("inset", 0)),
+        "inset": inset_of(look),
     }
 
 
@@ -337,7 +447,8 @@ def drawing(template: dict) -> dict:
         "sizes": look["typography"]["sizes"],
         "line_spacing": look["typography"].get("line_spacing", 1),
         "math_preamble": look["math_font"].get("preamble", ""),
-        "inset": max(0.5, look["border_style"].get("inset", 0)),
+        "inset": inset_of(look),
+        "layout": layout(look),
         "brand": {**BRAND, "color": roles["text"]},
         "subtitles": {
             "on": look["subtitles"].get("burn_in", False),

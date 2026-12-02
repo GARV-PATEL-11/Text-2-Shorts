@@ -104,11 +104,12 @@ def main():
 
     look = json.loads(os.environ.get("TEXT_2_SHORTS_LOOK") or "null")  # the template: subtitles take a bottom band
     subtitles = (look or {}).get("subtitles") or {}
+    band = ((look or {}).get("layout") or {}).get("subtitle_band")  # video_settings.layout: the same band for all
     subtitle_top = (
-        -config.frame_height / 2 + subtitles["position"]["reserve"] * config.frame_height
+        (band[1] if band else -config.frame_height / 2 + subtitles["position"]["reserve"] * config.frame_height)
         if subtitles.get("on") and subtitles["position"]["anchor"] == "bottom"
         else None
-    )  # same band as look_renderer.safe_area keeps free
+    )
 
     findings, timeline, elapsed_seconds = [], [], 0.0
     original_play = Scene.play

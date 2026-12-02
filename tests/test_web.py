@@ -782,7 +782,8 @@ def test_every_frame_carries_the_faraday_mark_above_the_content():
     template = video_settings.starter("ivory")
     drawing = video_settings.drawing(template)
     assert drawing["brand"]["color"] == video_settings.resolve(template)["roles"]["text"]  # readable in both modes
-    assert f"below y = {video_settings.content_top(drawing['inset'])}" in video_settings.brief(template)
+    brief = video_settings.brief(template)  # the safe area's top is the mark's band, stated in the brief
+    assert f"to {video_settings.content_top(drawing['inset'])} (margin" in brief and "below the Faraday mark" in brief
 
 
 def test_a_run_lives_on_this_machine_from_its_first_draft_to_its_trash(web, monkeypatch):

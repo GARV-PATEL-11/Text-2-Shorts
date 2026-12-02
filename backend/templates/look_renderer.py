@@ -257,7 +257,11 @@ def maths(look: dict, *tex: str, role: str = "text") -> M.MathTex:
 
 
 def safe_area(look: dict) -> tuple[float, float, float, float]:
-    """x_min, x_max, y_min, y_max where content may go (inside the inset, above burned-in subtitles)."""
+    """x_min, x_max, y_min, y_max where content may go (inside the inset, above burned-in subtitles). Since the
+    layout standard, the template's own `layout.safe` (video_settings.layout) decides; looks without it compute it."""
+    if "layout" in look:
+        safe = look["layout"]["safe"]
+        return safe["x_min"], safe["x_max"], safe["y_min"], safe["y_max"]
     half_width, half_height, inset = M.config.frame_width / 2, M.config.frame_height / 2, look["inset"]
     bottom = -half_height + inset
     subtitles = look["subtitles"]

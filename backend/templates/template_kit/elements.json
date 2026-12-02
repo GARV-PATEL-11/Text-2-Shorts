@@ -1103,6 +1103,28 @@
     }
    ]
   },
+  "margin": {
+   "group": "border",
+   "description": "How much room content keeps from the frame edges (and from a border).",
+   "default": "standard",
+   "variants": [
+    {
+     "id": "minimal",
+     "label": "Minimal",
+     "inset": 0.3
+    },
+    {
+     "id": "standard",
+     "label": "Standard",
+     "inset": 0.5
+    },
+    {
+     "id": "comfortable",
+     "label": "Comfortable",
+     "inset": 0.75
+    }
+   ]
+  },
   "border_color": {
    "group": "border",
    "description": "The colour of the border.",
