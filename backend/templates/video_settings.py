@@ -64,6 +64,29 @@ PATTERNS = {
 }
 
 
+ZONE_USE = {
+    "TITLE": "the scene's one title, held through the scene; nothing else",
+    "MAIN": "the main diagram, graph, flow or picture",
+    "MAIN_NARROW": "the main visual when SIDE is used beside it",
+    "SIDE": "formulas, a derivation, or short notes beside MAIN_NARROW",
+    "LEFT": "the left side of a comparison",
+    "RIGHT": "the right side of a comparison, at the same scale as LEFT",
+    "CAPTION": "one short line about what is on screen, above the subtitles; never the narration word for word",
+    "FULL": "a single picture that needs the whole safe area (no title on screen)",
+}
+PATTERN_USE = {
+    "TITLE_CARD": "a scene's opening line or a section heading",
+    "BRIDGE": "the first clip of every scene after s01: what was just explored -> what comes now (self.bridge)",
+    "FOCUS": "one idea, one picture",
+    "EXPLAIN": "a picture with its formula or notes beside it",
+    "COMPARE": "two things side by side (before/after, A vs B, two orders)",
+    "FLOW": "a process: steps in reading order joined by arrows (self.flow)",
+    "GRAPH": "axes with a curve or bars, notes in SIDE (self.axes)",
+    "DERIVATION": "a formula built step by step, lines aligned on '=' (self.derivation)",
+    "SUMMARY": "the end card: at most three takeaways, then fade to empty",
+}
+
+
 def inset_of(look: dict) -> float:
     """Room content keeps from the edges: the template's margin preset, and always clear of a drawn border."""
     return round(max(look["margin"]["inset"], look["border_style"].get("inset", 0) + 0.1), 2)

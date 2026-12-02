@@ -510,6 +510,18 @@ def test_outline_and_topic_references_are_generated_from_the_script_prompts_pack
         )
 
 
+def test_the_layout_standard_names_only_helpers_the_gate_allows():
+    import re
+    import sys
+
+    sys.path.insert(0, str(RUN_ENVIRONMENT / "prompts"))
+    import export_references
+    from validate_manim_code import PROJECT_SCENE_METHODS
+
+    named = {re.match(r"self\.(\w+)", call)[1] for call in export_references.LAYOUT_HELPERS}
+    assert named <= PROJECT_SCENE_METHODS, named - PROJECT_SCENE_METHODS
+
+
 def test_conversation_on_haiku_builders_and_refactorers_on_opus_critics_and_audio_on_sonnet():
     builders = {
         "script-writer",
