@@ -54,6 +54,7 @@ class HookEvent(BaseModel):
     tool_name: str | None = None
     tool_input: HookToolInput = Field(default_factory=HookToolInput)
     agent_id: str | None = Field(None, description="set when the call comes from a subagent, absent in the session")
+    agent_type: str | None = Field(None, description="the calling subagent's type (scene-builder, …), with agent_id")
 
 
 class SessionStartContext(Strict):

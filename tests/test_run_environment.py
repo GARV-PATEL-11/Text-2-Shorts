@@ -626,3 +626,14 @@ def test_a_command_given_a_folder_inside_a_run_acts_on_the_run(tmp_path):  # F69
     cli = [sys.executable, "-m", "app.cli", "status", str(run / "scenes" / "s01")]
     subprocess.run(cli, capture_output=True, text=True, cwd=RUN_ENVIRONMENT.parent)
     assert (run / "logs" / "runtime.log").exists() and not (run / "scenes" / "s01" / "logs").exists()
+
+
+def test_the_log_names_the_subagent_behind_each_call(tmp_path):  # F77: 1,136 of 1,211 rows had no agent
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "brief.json").write_text("{}")
+    call = {"hook_event_name": "PostToolUse", "cwd": str(run), "tool_name": "Bash", "tool_input": {"command": "./check"}}
+    run_hook({**call, "agent_id": "a1", "agent_type": "audio-refactorer"})
+    row = json.loads((run / "log.jsonl").read_text().splitlines()[-1])
+    assert row["agent"] == "audio-refactorer"
+    assert "sync:refactors" not in json.loads((run / "state.json").read_text() if (run / "state.json").exists() else "{}").get("attempts", {})

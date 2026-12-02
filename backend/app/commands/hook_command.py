@@ -92,8 +92,8 @@ def react(hook_event: HookEvent) -> None:
         print(output.model_dump_json(exclude_none=True))
     elif hook_event.hook_event_name == "PostToolUse":
         detail = tool_input.file_path or tool_input.command or tool_input.description or ""
-        tool, agent = hook_event.tool_name, tool_input.subagent_type
-        row = LogEntry(ts=now_text(), tool=tool, detail=str(detail)[:300], agent=agent)
+        tool, agent = hook_event.tool_name, tool_input.subagent_type  # the subagent this call dispatches
+        row = LogEntry(ts=now_text(), tool=tool, detail=str(detail)[:300], agent=agent or hook_event.agent_type)
         written_path = Path(tool_input.file_path or "")
         validators = {
             "brief.json": lambda: validate_brief(run),
