@@ -61,6 +61,12 @@ def stale_audio(run: Path, plans: list[ScenePlan]) -> set[str]:
 RENDER_TIMEOUT_SECONDS = 7200
 
 
+def subtitle_words(marks: list[tuple[str, float]]) -> list[list]:
+    """The voice's word marks as subtitle words on the clip's clock (the voice starts after the lead-in); Polly's
+    break marks are not words."""
+    return [[word, round(start + VOICE_LEAD_IN_SECONDS, 3)] for word, start in marks if not word.startswith("<")]
+
+
 def render_scene_sections(run: Path, plan: ScenePlan, quality: str, fps: int | None, media: str) -> SceneRender:
     """Wrap the scene's accepted code (scene_code.py) and render every clip as a section, in a network-less jail."""
     scene_directory = run / "scenes" / plan.scene_id
@@ -87,6 +93,15 @@ def render_scene_sections(run: Path, plan: ScenePlan, quality: str, fps: int | N
                 "--setenv",
                 "TEXT_2_SHORTS_LOOK",
                 json.dumps(drawing(run)),
+                "--setenv",
+                "TEXT_2_SHORTS_SUBTITLES",  # the harness draws them with the template's subtitle style
+                json.dumps(
+                    {
+                        f"clip_{clip.index:02d}": audio.words
+                        for clip in plan.clips
+                        if (audio := load_audio_index(run, plan.scene_id).get(clip.clip_id)) and audio.words
+                    }
+                ),
                 PYTHON_EXECUTABLE,
                 str(TOOLS_DIRECTORY / "scene_harness.py"),
                 "render",

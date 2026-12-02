@@ -45,11 +45,42 @@ def test_phrase_times_follow_word_marks_in_order():
     assert phrase_times(marks, beats) == [0.0, 1.2, 2.4, None]
 
 
+def test_phrase_times_see_through_polly_break_marks_and_split_tokens():
+    """Polly reports each SSML <break> as a word mark and says "MP3" as two marks; a [pause] beat takes the break's time
+    (Fourier run, 2026-12-01: 14 of 173 beats had no time)."""
+    marks = [
+        ("MP", 0.1), ("3", 0.4), ("files", 0.7), ("So", 1.0), ('<break time="200ms"/>', 1.2), ("that", 1.5),
+        ("one", 1.7), ("wave", 1.9), ('<break time="600ms"/>', 2.3),
+    ]  # fmt: skip
+    beats = ['"MP3 files" → icon', '"So that one wave" → wave shrinks', '"[pause]" → hold']
+    assert phrase_times(marks, beats) == [0.1, 1.0, 2.3]
+
+
+def test_aws_session_takes_the_keys_from_the_environment_even_when_the_profile_cannot_load(monkeypatch, tmp_path):
+    from app import narration
+
+    # what the run's jail looks like inside Claude Code's sandbox: keys in the environment, AWS_PROFILE set, ~/.aws unreadable
+    monkeypatch.setenv("AWS_PROFILE", "default")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
+    monkeypatch.setenv("AWS_REGION", "eu-west-2")
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "missing" / "config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "missing" / "credentials"))
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")  # the no-keys case must not wait on an EC2 lookup
+    session = narration.aws_session()
+    credentials = session.get_credentials()
+    assert (credentials.access_key, credentials.secret_key) == ("AKIDEXAMPLE", "secret")
+    assert session.client("polly").meta.region_name == "eu-west-2"
+
+    monkeypatch.delenv("AWS_ACCESS_KEY_ID")  # no keys in the environment: the normal chain (profile, SSO …) decides
+    monkeypatch.delenv("AWS_PROFILE")
+    assert narration.aws_session().get_credentials() is None
+
+
 def test_polly_sends_ssml_falls_back_to_text_and_returns_word_marks(monkeypatch):
     import io
     import json
 
-    import boto3
     from app import narration
 
     calls = []
@@ -74,7 +105,7 @@ def test_polly_sends_ssml_falls_back_to_text_and_returns_word_marks(monkeypatch)
             )
             return {"AudioStream": io.BytesIO(body)}
 
-    monkeypatch.setattr(boto3, "client", lambda name: FakePolly())
+    monkeypatch.setattr(narration, "aws_session", lambda: type("S", (), {"client": lambda self, name: FakePolly()})())
     ssml = '<speak>Look <emphasis>here</emphasis>. <break time="600ms"/> Done.</speak>'
     audio, marks = narration.create_polly_synthesizer("Matthew", "neural")(ssml)
     assert audio == b"mp3" and marks == [("Look", 0.0), ("here", 0.45)]
@@ -148,3 +179,14 @@ def test_polly_ssml_keeps_the_delivery_each_engine_can_speak():
     )
     for engine in ("neural", "long-form", "generative"):
         assert polly_ssml(planned, engine) == expected
+
+
+def test_subtitle_words_are_the_spoken_words_on_the_clip_clock():
+    from app.config import VOICE_LEAD_IN_SECONDS
+    from app.workflow.production import subtitle_words
+
+    marks = [("So", 0.1), ('<break time="200ms"/>', 0.3), ("that", 0.6)]  # Polly reports breaks as word marks
+    assert subtitle_words(marks) == [
+        ["So", round(0.1 + VOICE_LEAD_IN_SECONDS, 3)],
+        ["that", round(0.6 + VOICE_LEAD_IN_SECONDS, 3)],
+    ]

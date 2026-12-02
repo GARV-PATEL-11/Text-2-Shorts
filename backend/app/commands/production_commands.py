@@ -27,6 +27,7 @@ from app.workflow.production import (
     render_scene_sections,
     scene_manifest,
     stale_audio,
+    subtitle_words,
     sync_report,
     voice_key,
 )
@@ -54,7 +55,8 @@ def handle_voice_command(arguments) -> None:
             text = clip_speech(run, clip.ssml, pairs)  # the planned SSML, symbols by name, preferred rate and pauses
             voice_hash = voice_key(run, text)
             audio_path = audio_directory / f"clip_{clip.index:02d}.mp3"
-            if clip.clip_id in audio_index and audio_index[clip.clip_id].hash == voice_hash and audio_path.exists():
+            known = audio_index.get(clip.clip_id)
+            if known and known.hash == voice_hash and known.words is not None and audio_path.exists():
                 continue  # unchanged SSML → keep the audio
             synthesize_clip = synthesize_clip or narration.create_speech_synthesizer(sound(run))
             try:
@@ -68,6 +70,7 @@ def handle_voice_command(arguments) -> None:
                 seconds=round(probe_duration_seconds(audio_path), 2),
                 spoken=narration.to_plain(text),
                 beat_times=narration.phrase_times(marks, clip.beats, pairs) if marks else None,
+                words=subtitle_words(marks) if marks else [],
             )
             save_audio_index(run, plan.scene_id, audio_index)  # after every clip: a later failure loses none (M30)
             print(f"{clip.clip_id}: {audio_index[clip.clip_id].seconds}s")
@@ -148,7 +151,7 @@ def contact_sheet_filter(seconds: float) -> str:
 
 
 def handle_preview_command(arguments) -> None:
-    """The whole scene (with its transitions) at 720p30 with its audio, the sync report and contact sheets."""
+    """The whole scene (with its transitions) at 480p with its audio, the sync report and contact sheets."""
     run, scene_id = Path(arguments.run), arguments.scene
     require_approval(run, "plan")
     plan = next((plan for plan in load_scene_plans(run) if plan.scene_id == scene_id), None)
@@ -201,7 +204,7 @@ def handle_preview_command(arguments) -> None:
                            problem=problem) for problem in report.problems]  # fmt: skip
     mistakes.record(run, "sync", "audio-refactorer", scene_id, issues, attempt or None)
     print(
-        f"{scene_directory / 'preview.mp4'} (720p30) · sync: "
+        f"{scene_directory / 'preview.mp4'} (480p) · sync: "
         + ("in sync" if report.in_sync else "\n  " + "\n  ".join(report.problems))
         + "".join(f"\n  not checked — {note}" for note in report.unchecked)
     )

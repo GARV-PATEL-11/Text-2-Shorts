@@ -30,11 +30,12 @@ class VoicesUnavailable(Exception):
 
 def describe_voices() -> list[dict]:
     """Every voice Polly offers in this region (all pages)."""
-    import boto3
     import botocore.exceptions
 
+    from app.narration import aws_session
+
     try:
-        polly, voices, token = boto3.client("polly"), [], None
+        polly, voices, token = aws_session().client("polly"), [], None
         while True:
             page = polly.describe_voices(**({"NextToken": token} if token else {}))
             voices += page["Voices"]

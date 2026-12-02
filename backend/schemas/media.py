@@ -17,6 +17,7 @@ class ClipAudio(Strict):
     seconds: float = Field(..., ge=0)
     spoken: str = ""
     beat_times: list[float | None] | None = Field(None, description="when the voice says each beat's phrase")
+    words: list[tuple[str, float]] | None = Field(None, description="subtitles: each spoken word, seconds into the clip")
 
 
 class AudioIndex(RootModel[dict[str, ClipAudio]]):
@@ -26,6 +27,7 @@ class AudioIndex(RootModel[dict[str, ClipAudio]]):
 class SceneTaskClip(Strict):
     name: str = Field(..., pattern=r"^clip_\d{2}$", description="its video section; the code's _clip_N method")
     seconds: float = Field(..., gt=0, description="lead-in + narration + end hold, from the voice")
+    beats: int = Field(0, ge=0, description="planned beats: the code marks each with self.beat(n) where it shows")
 
 
 class SceneTask(Strict):

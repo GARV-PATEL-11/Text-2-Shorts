@@ -269,16 +269,34 @@ def phrase_times(
 ) -> list[float | None]:
     """Start time (s) of each beat's quoted narration phrase, from word marks [(word, start_s)], in order."""
     normalized_words = lambda text: re.sub(r"[^a-z0-9 ]", "", text.lower()).split()
-    words = [normalized_words(word)[0] if normalized_words(word) else "" for word, _ in marks]
-    beat_times, i = [], 0
+    # Polly reports each SSML <break> as a word mark ('<break time="200ms"/>'): not a word, but where a pause starts
+    breaks = [start for word, start in marks if word.startswith("<")]
+    spoken = [(word, start) for word, start in marks if not word.startswith("<")]
+    words = ["".join(normalized_words(word)) for word, _ in spoken]
+
+    def match_end(j: int, phrase: str) -> int | None:  # tokens j.. that spell the phrase ("MP3" is said "MP", "3")
+        joined, k = "", j
+        while k < len(words) and len(joined) < len(phrase):
+            joined, k = joined + words[k], k + 1
+        return k if joined == phrase else None
+
+    beat_times, i, after = [], 0, 0.0  # next word to search from; when the last matched phrase ended
     for beat in beats:
         quote_match = re.search(r"[\"“]([^\"”]+)[\"”]", beat)
-        phrase = normalized_words(speakable(quote_match[1], both_cases).replace(PAUSE, "")) if quote_match else []
-        match_start = next(
-            (j for j in range(i, len(words) - len(phrase) + 1) if phrase and words[j : j + len(phrase)] == phrase), None
+        phrase = (
+            "".join(normalized_words(speakable(quote_match[1], both_cases).replace(PAUSE, ""))) if quote_match else ""
         )
-        beat_times.append(round(marks[match_start][1], 2) if match_start is not None else None)
-        i = match_start + 1 if match_start is not None else i
+        if not phrase:  # a [pause] beat: the first pause after what was said before it
+            pause = next((start for start in breaks if start >= after), None) if quote_match else None
+            beat_times.append(round(pause, 2) if pause is not None else None)
+            continue
+        found = next(((j, end) for j in range(i, len(words)) if (end := match_end(j, phrase)) is not None), None)
+        if found is None:
+            beat_times.append(None)
+            continue
+        start, end = found
+        beat_times.append(round(spoken[start][1], 2))
+        i, after = start + 1, spoken[end - 1][1]
     return beat_times
 
 
@@ -293,12 +311,33 @@ def create_speech_synthesizer(sound: dict):
     return create_polly_synthesizer(sound["voice"], sound["engine"])
 
 
+def aws_session():
+    """The boto3 session for Polly: the keys in the environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, optional
+    AWS_SESSION_TOKEN; region AWS_REGION / AWS_DEFAULT_REGION, else us-east-1) when they are set, otherwise boto3's normal
+    chain (profile, SSO, …). With keys set, AWS_PROFILE is not looked up: inside Claude Code's sandbox ~/.aws is unreadable,
+    and a named profile then raises ProfileNotFound although the keys are right there (Fourier run, 2026-12-01)."""
+    import os
+
+    import boto3
+    import botocore.session
+
+    key, secret = os.environ.get("AWS_ACCESS_KEY_ID"), os.environ.get("AWS_SECRET_ACCESS_KEY")
+    if not (key and secret):
+        return boto3.Session()
+    core = botocore.session.Session(session_vars={"profile": (None, None, None, None)})  # never read AWS_PROFILE
+    return boto3.Session(
+        botocore_session=core,
+        aws_access_key_id=key,
+        aws_secret_access_key=secret,
+        aws_session_token=os.environ.get("AWS_SESSION_TOKEN") or None,
+        region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1",
+    )
+
+
 def create_polly_synthesizer(voice: str, engine: str):
     """AWS Polly from the clip's speakable SSML in the form this engine speaks, plus word speech marks (beat timing).
     Falls back to plain text when an engine still rejects the SSML, and to no marks when an engine has none."""
-    import boto3
-
-    polly_client = boto3.client("polly")
+    polly_client = aws_session().client("polly")
 
     def synthesize_request(ssml: str, **request_options):
         ssml = polly_ssml(ssml, engine)

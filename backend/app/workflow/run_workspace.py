@@ -54,10 +54,13 @@ def environment_check() -> EnvironmentReport:
 
 def voice_credentials_problem(tts: str) -> str | None:
     if tts == "polly":
-        import boto3
+        from app.narration import aws_session
 
-        if boto3.Session().get_credentials() is None:
-            return "AWS credentials not found for Polly — run `aws configure` or set AWS_PROFILE (or use Google)"
+        if aws_session().get_credentials() is None:
+            return (
+                "AWS credentials not found for Polly — set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (in .env), "
+                "or run `aws configure` (or use Google)"
+            )
         return None
     import google.auth
 
