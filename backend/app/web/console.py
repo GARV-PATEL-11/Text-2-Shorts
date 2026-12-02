@@ -403,6 +403,7 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
     command = claude_turn_command(run, message, load_state(run).console_session, options)
     reader = EventReader(run)
     pending: list[ConsoleEntry] = []  # streamed text not yet sent: one entry per COALESCE seconds, not per token
+    said_error = [""]  # the last error the turn showed (e.g. "You've hit your 5-hour limit · resets 1:30am")
 
     flushed = [0.0]
 
@@ -440,6 +441,8 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
                 if pending and not shown and time.monotonic() - flushed[0] >= COALESCE:
                     flush()  # the end of a text block: its last words go out now, not with the next text
                 for entry in shown:
+                    if entry.role == "error":
+                        said_error[0] = entry.text
                     if entry.role == "partial":
                         pending.append(entry)
                         if time.monotonic() - flushed[0] >= COALESCE:
@@ -469,15 +472,16 @@ def run_turn(run: Path, message: str, turn: Turn, options: TurnOptions) -> None:
             log.info("%s: console turn finished", run.name)
         else:
             stderr.seek(0)
-            tail = stderr.read()[-600:].strip()
-            log.error("%s: Claude Code stopped (exit %s): %s", run.name, process.returncode, tail)
-            turn.add(
-                ConsoleEntry(
-                    at=now_text(),
-                    role="error",
-                    text=f"Claude Code Stopped Unexpectedly (Exit {process.returncode}). The Details Are in the Log.",
+            reason = said_error[0] or stderr.read()[-600:].strip()  # a usage limit says why in the stream, not stderr
+            log.error("%s: Claude Code stopped (exit %s): %s", run.name, process.returncode, reason)
+            if not said_error[0]:  # the reason is on screen already: no second, vaguer line (F59)
+                turn.add(
+                    ConsoleEntry(
+                        at=now_text(),
+                        role="error",
+                        text=f"Claude Code Stopped Unexpectedly (Exit {process.returncode}). The Details Are in the Log.",
+                    )
                 )
-            )
 
 
 def claude_process(root: int) -> int:

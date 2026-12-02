@@ -612,3 +612,18 @@ def test_shutting_the_server_down_stops_every_running_turn(running_turn):  # F31
         time.sleep(0.05)
     console.stop_all(grace=2)
     assert turn.finished.wait(5) and turn.process.poll() is not None and console.running(run) is None
+
+
+def test_a_turn_stopped_by_a_usage_limit_says_why_once(web, monkeypatch, tmp_path, caplog):  # F59
+    runs, client = web
+    signed_in(client)
+    run = run_at_cp1(runs)
+    limit = {"type": "result", "is_error": True, "result": "You've hit your 5-hour limit · resets 1:30am"}
+    script = tmp_path / "limit.py"
+    script.write_text(f"import json, sys\nprint(json.dumps({limit!r}), flush=True)\nsys.exit(1)\n")
+    monkeypatch.setattr(console, "claude_turn_command", lambda *_args, **_kw: [sys.executable, str(script)])
+    turn = console.start_turn(run, "go", base_url="http://127.0.0.1:8765")
+    assert turn.finished.wait(15)
+    errors = [entry.text for entry in turn.entries if entry.role == "error"]
+    assert errors == ["You've hit your 5-hour limit · resets 1:30am"]  # no vaguer "Stopped Unexpectedly" after it
+    assert "5-hour limit" in caplog.text  # and the log says why, not an empty reason
