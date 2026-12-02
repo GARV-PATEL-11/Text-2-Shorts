@@ -29,7 +29,7 @@ from app.web import console
 
 TOOL_NAME = "permission"  # → mcp__faraday__permission
 ANSWER_SECONDS = 600
-MAX_WAITING = 4  # prompts one turn may hold open at once (each holds a server thread); more are denied
+MAX_WAITING = 8  # prompts one turn may hold open at once (each holds a server thread): 7 parallel agents + the session
 ANSWERED_ELSEWHERE = {"AskUserQuestion", "ExitPlanMode"}  # the page shows these; the user answers in the console
 SHELL_OPERATORS = re.compile(r"[;&|`<>]|\$\(|\$\{|\n")
 WRAPPERS = {  # run whatever follows them: never allowed for a session

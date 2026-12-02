@@ -118,7 +118,9 @@ def test_a_turn_uses_the_console_settings_and_the_permission_tool(tmp_path):
     assert "--include-partial-messages" in arguments
     config = json.loads(Path(arguments[arguments.index("--mcp-config") + 1]).read_text())
     server = config["mcpServers"]["faraday"]
-    assert server == {"type": "http", "url": "http://127.0.0.1:8765/x", "headers": {"X-Turn-Token": "t0k"}}
+    assert server == {"type": "http", "url": "http://127.0.0.1:8765/x", "headers": {"X-Turn-Token": "t0k"},
+                      "timeout": server["timeout"]}  # fmt: skip
+    assert server["timeout"] > console_permissions.ANSWER_SECONDS * 1000  # F55: else idle-aborted after 300 s
     assert arguments[arguments.index("--permission-prompt-tool") + 1] == "mcp__faraday__permission"
     assert arguments[-2:] == ["--", "hello"]
 

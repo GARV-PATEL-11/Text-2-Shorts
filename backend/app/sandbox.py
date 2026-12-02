@@ -240,7 +240,8 @@ def console_claude_arguments(message: str, session_id: str | None, options=None)
     if options is not None and options.mode:
         arguments += ["--permission-mode", options.mode]
     if options is not None and options.permission_url and options.token and options.config_dir:
-        server = {"type": "http", "url": options.permission_url, "headers": {"X-Turn-Token": options.token}}
+        server = {"type": "http", "url": options.permission_url, "headers": {"X-Turn-Token": options.token},
+                  "timeout": 630_000}  # ms: a prompt waits up to 600 s; Claude Code's 300 s idle abort ended it (F55)
         options.config_dir.mkdir(parents=True, exist_ok=True)  # outside the run folder: read-only inside the jail
         options.config_file = options.config_dir / f".turn-{secrets.token_hex(8)}.mcp.json"
         descriptor = os.open(options.config_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # owner only
