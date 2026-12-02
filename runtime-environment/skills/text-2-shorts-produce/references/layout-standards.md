@@ -54,7 +54,7 @@ Sizes by style: title 48, heading 38, body 32, label 24, caption 22, math 42; li
 
 ## Spacing and strokes
 
-Gaps: tight 0.1, normal 0.25, loose 0.5; arrow buff 0.25. Strokes: thin 1, normal 2, bold 4, heavy 6. Dots: small 0.04, normal 0.08, large 0.12.
+Gaps (Manim buffers): TINY 0.1, SMALL 0.25, MEDIUM 0.5, LARGE 1.0; arrow buff 0.25. Strokes: HAIRLINE 1, THIN 2, NORMAL 4, THICK 6. Dot radius: TINY 0.04, SMALL 0.06, MEDIUM 0.08, LARGE 0.12.
 
 ## Layers (z_index)
 

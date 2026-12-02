@@ -3,7 +3,7 @@
 Prompt text lives in Markdown files; this module only loads and fills them (tokens with str.replace, never .format:
 plans and references contain literal braces).
 
-    references/codegen-system.md            role, tables, rules CG1-CG13, checks X1-X12 (the scene-builder reads it)
+    references/codegen-system.md            role, tables, rules CG1-CG13, checks X1-X13 (the scene-builder reads it)
     manim-vocabulary.md, manim-construction-patterns.md, manim-common-mistakes.md   (the Manim reference skill)
     references/codegen-task.md              the task + inputs, printed by `text-2-shorts task . sNN`
 

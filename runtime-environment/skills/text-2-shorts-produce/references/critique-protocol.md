@@ -39,7 +39,7 @@ your own rubric; the letter must match the issue's `tier`.
 | `evidence` | what you saw and exactly where: a quote in quotation marks, a beat number, a frame time from the sheet, a sync offset | `beat 2 "notice this angle" — the highlight comes at beat 3, 1.4 s later` |
 | `problem` | what is wrong, in one or two plain sentences | `The voice points at the angle before anything is highlighted.` |
 | `impact` | what it does to the viewer, the build or the sync | `The viewer looks for "this angle" on a static frame and loses the thread.` |
-| `fix` | the smallest concrete change that solves it: what to change, where, to what | `Move the YELLOW Indicate of angle_a to beat 2; beat 3 keeps only the label.` |
+| `fix` | the smallest concrete change that solves it: what to change, where, to what | `Move the focus-role Indicate of angle_a to beat 2; beat 3 keeps only the label.` |
 
 Rules for issues
 - **Evidence or nothing.** No quote, beat, frame or offset, no issue. "Feels slow" is not evidence; "5.8 s of
@@ -78,11 +78,11 @@ Rules for issues
      "evidence": "beat 2 \"notice this angle\": the highlight is in beat 3",
      "problem": "The voice points at the angle before it is highlighted.",
      "impact": "The viewer searches a static frame and loses the thread.",
-     "fix": "Move the YELLOW Indicate of angle_a to beat 2; beat 3 keeps only the label."},
+     "fix": "Move the focus-role Indicate of angle_a to beat 2; beat 3 keeps only the label."},
     {"target": "s03c02", "criterion": "P-G2", "tier": "good", "aspect": "design",
-     "evidence": "beat 4: label_c at font_size 24",
+     "evidence": "beat 4: label_c written with the caption style",
      "problem": "A label uses the caption size.", "impact": "Hard to read at phone size.",
-     "fix": "font_size 28 for label_c (template label size)."}
+     "fix": "self.label(...) for label_c (the label style)."}
   ]
 }
 ```

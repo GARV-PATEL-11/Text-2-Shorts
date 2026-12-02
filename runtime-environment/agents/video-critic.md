@@ -25,10 +25,10 @@ Follow `critique-protocol.md` for tiers, scoring, issue writing, output and repl
 |---|---|---|
 | V-B1 | plan-match | Every planned beat visibly happens with its planned objects, and nothing the narration mentions is missing. |
 | V-B2 | plan-match | On-screen formulas, labels and numbers are exactly what the plan says. |
-| V-B3 | plan-match | From s02 the scene opens with its `transition_in`. It starts on an empty frame and ends faded out. |
+| V-B3 | plan-match | From s02 the scene opens with its BRIDGE card. It starts on an empty frame and ends faded out. |
 | V-B4 | sync | No problem is left in `sync.json`: beats within 0.35 s, `audio_fits` true, and no voice running past its animation. |
 | V-G2 note | font | Template fonts load only inside the render, so `fc-list`/`fc-match` never show them; judge the rendered letters. |
-| V-B5 | render | Nothing overlaps, is clipped or is off-frame. Text is legible: judge its size, not 480p blur (the final renders at 1440p). |
+| V-B5 | render | Layout: no overlap, clipping or object outside its zone; one title (see `work/checks/probe.json`). Judge text size, not 480p blur. |
 | V-B6 | render | No leftovers that should have left, no empty or black frames mid-scene, no artefacts. |
 
 **Good to have (G): expected quality.**

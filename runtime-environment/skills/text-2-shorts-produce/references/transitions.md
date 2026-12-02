@@ -16,10 +16,11 @@
   sentence; (2) what comes next; (3) why it matters for the video's question or objectives.
   Example: "So gravity bends the path into an ellipse. Next: how fast the planet moves along it — that speed is
   what Kepler's second law describes."
-- Visual — `transition_in` of the next scene's plan: scenes render separately and start on an empty frame, so the
-  first clip's first beats re-create the previous scene's key final image (same objects, colours, zones) or a
-  compact recap of it while the bridge is spoken, then transform or clear it into the new topic. The previous
-  scene's last clip fades its objects out.
+- Visual — the previous scene's last clip fades everything out to an empty frame. The next scene's first clip is a
+  BRIDGE (pattern BRIDGE, `self.bridge(covered, upcoming)`; `transition_in` in its plan): a card showing what was
+  just explored → what comes now, timed to the spoken bridge, then cleared before the new topic starts. Name the
+  topics as `script.json` titles them; the card may carry one small recap object of the previous scene beside
+  the covered topic (same colour role).
 - The first scene is the index scene and has no bridge: it opens with the hook and the route ahead; s02's bridge
   turns from that overview to the first topic. The last scene closes the loop with the
   objectives; nothing bridges out of it.

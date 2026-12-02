@@ -123,9 +123,9 @@ def layout_reference() -> str:
         "Characters per line that fit (body): "
         + ", ".join(f"{zone} {chars['body']}" for zone, chars in plan["type"]["max_chars"].items()) + ".\n",
         "## Spacing and strokes\n",
-        f"Gaps: tight {space['tight']}, normal {space['normal']}, loose {space['loose']}; arrow buff "
-        f"{space['arrow_buff']}. Strokes: " + ", ".join(f"{k} {v}" for k, v in space["stroke"].items())
-        + ". Dots: " + ", ".join(f"{k} {v}" for k, v in space["dot"].items()) + ".\n",
+        "Gaps (Manim buffers): " + ", ".join(f"{k.upper()} {v}" for k, v in space["gap"].items())
+        + f"; arrow buff {space['arrow_buff']}. Strokes: " + ", ".join(f"{k.upper()} {v}" for k, v in space["stroke"].items())
+        + ". Dot radius: " + ", ".join(f"{k.upper()} {v}" for k, v in space["dot"].items()) + ".\n",
         "## Layers (z_index)\n",
         ", ".join(f"{k} {v}" for k, v in plan["z"].items()) + ". Content uses content or emphasis.\n",
         "## Minimum reading time\n",

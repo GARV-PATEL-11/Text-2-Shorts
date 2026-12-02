@@ -48,14 +48,16 @@ Packages     : [non-default LaTeX packages needed (rule T6), or "none"]
 
 ## <LAYOUT_PLAN>
 
-Which zone holds what, and when. One line per zone the scene uses.
+Which zone holds what, and when, and each clip's pattern (references/layout-standards.md). One line per zone the
+scene uses.
 
 ```text
+PATTERNS    : Clip 1 TITLE_CARD · Clip 2 GRAPH · Clip 3 GRAPH · Clip 4 EXPLAIN
 ZONE        | holds                          | from -> to
-TOP_STRIP   | scene_title                    | Clip 1 -> end
-MAIN_CANVAS | loss_axes, loss_curve, ball    | Clip 2 -> end
-SIDE_PANEL  | update_rule (MathTex)          | Clip 4 -> end
-BOTTOM_BAR  | (unused)                       | -
+TITLE       | scene_title                    | Clip 1 -> end
+MAIN_NARROW | loss_axes, loss_curve, ball    | Clip 2 -> end
+SIDE        | update_rule (MathTex)          | Clip 4 -> end
+CAPTION     | (unused)                       | -
 ```
 
 Two objects may share a zone only if the plan says how they are arranged within it (for example "update_rule sits directly below step_label").
@@ -157,7 +159,7 @@ Scene-class reason: [one sentence on why this scene class was chosen]
 The scene's last seconds. Nothing carries into the next scene (D1).
 
 ```text
-End Type     : HoldFinal | FadeOut
+End Type     : FadeOut (every scene ends on an empty frame; the next opens with a BRIDGE)
 Starts at    : t=[N]s (event [N.nn])
 Duration     : [N]s (at least the 0.8 s hold of rule P7)
 Objects Kept : [VAR_NAMEs visible in the last frame; plan.json's last
@@ -225,5 +227,5 @@ Run each check, fix failures, and check again.
 | K8 | Every name is in vocabulary PARTS 4-12; none is banned (D3) | Replace with the listed alternative |
 | K9 | No coordinates or numeric positions; only D8 tokens for sizes (D2, D8) | Rewrite with zones, anchors and tokens |
 | K11 | No object from another scene is reused; every recall is rebuilt and listed in CONTINUITY (D1, D19) | Rebuild it or drop the reference |
-| K12 | Scene class matches camera and 3D use (V4); every zone used is in LAYOUT_PLAN | Change the scene class or update the layout |
+| K12 | Scene class matches camera and 3D use (V4); every zone used is in LAYOUT_PLAN; each clip names a pattern within its budget (layout-standards.md); from s02 clip 1 is a BRIDGE | Change the scene class or update the layout |
 | K13 | Every clip is 4-20 s of narration (D0); plan.json has the same clips, in order, speaking the same words; each clip's `entry` objects are the previous clip's `exit` objects | Merge or split clips; re-derive plan.json |

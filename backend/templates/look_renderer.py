@@ -409,15 +409,15 @@ def caption(look: dict, words: str, role: str = "secondary") -> M.Text:
 
 def label(look: dict, target: M.Mobject, words: str, side=M.DOWN, role: str = "text") -> M.Text:
     """A label next to target, in the label size, at the normal gap."""
-    return text(look, words, "label", role).next_to(target, side, buff=look["layout"]["space"]["normal"])
+    return text(look, words, "label", role).next_to(target, side, buff=look["layout"]["space"]["gap"]["small"])
 
 
 def node(look: dict, words: str, role: str = "outline") -> M.VGroup:
     """A rounded box around a label: one step of a flow."""
     space, words_mob = look["layout"]["space"], text(look, words, "label")
     box = M.RoundedRectangle(
-        width=words_mob.width + 2 * space["normal"], height=words_mob.height + 2 * space["normal"], corner_radius=0.12
-    ).set_stroke(colour(look["roles"][role]), space["stroke"]["normal"])
+        width=words_mob.width + 2 * space["gap"]["small"], height=words_mob.height + 2 * space["gap"]["small"], corner_radius=0.12
+    ).set_stroke(colour(look["roles"][role]), space["stroke"]["thin"])
     return M.VGroup(box.move_to(words_mob), words_mob)
 
 
@@ -430,16 +430,16 @@ def flow(look: dict, steps: list[str], name: str = "MAIN", direction: str = "rig
         raise ValueError(f"a flow holds at most {per_row * pattern['rows']} steps; split it across clips")
     nodes = [node(look, step, role) for step in steps]
     if direction == "down":
-        group = M.VGroup(*nodes).arrange(M.DOWN, buff=space["loose"])
+        group = M.VGroup(*nodes).arrange(M.DOWN, buff=space["gap"]["medium"])
     else:
-        rows = [M.VGroup(*nodes[i : i + per_row]).arrange(M.RIGHT, buff=space["loose"]) for i in range(0, len(nodes), per_row)]
-        group = M.VGroup(*rows).arrange(M.DOWN, buff=space["loose"], aligned_edge=M.LEFT)
+        rows = [M.VGroup(*nodes[i : i + per_row]).arrange(M.RIGHT, buff=space["gap"]["medium"]) for i in range(0, len(nodes), per_row)]
+        group = M.VGroup(*rows).arrange(M.DOWN, buff=space["gap"]["medium"], aligned_edge=M.LEFT)
     place(look, group, name)
     same_row = lambda first, second: direction == "right" and abs(first.get_y() - second.get_y()) < 1e-3
     arrows = M.VGroup(*[
         M.Arrow(first.get_right() if same_row(first, second) else first.get_bottom(),
                 second.get_left() if same_row(first, second) else second.get_top(),
-                buff=space["tight"], stroke_width=space["stroke"]["normal"], color=colour(look["roles"][role]))
+                buff=space["gap"]["tiny"], stroke_width=space["stroke"]["thin"], color=colour(look["roles"][role]))
         for first, second in zip(nodes, nodes[1:])
     ])  # fmt: skip
     result = M.VGroup(group, arrows)
@@ -451,11 +451,11 @@ def axes(look: dict, name: str = "MAIN_NARROW", x_range=(0, 10, 1), y_range=(0, 
          y_label: str = "", numbers: bool = False) -> tuple[M.Axes, M.VGroup]:  # fmt: skip
     """Axes sized to the zone, in the outline colour, with labels in the label size. Returns (axes, labels)."""
     box, space = zone(look, name), look["layout"]["space"]
-    label_room = look["sizes"]["label"] * 0.0135 + space["normal"]
+    label_room = look["sizes"]["label"] * 0.0135 + space["gap"]["small"]
     axes_mob = M.Axes(
         x_range=list(x_range), y_range=list(y_range),
         x_length=box[2] - box[0] - 2 * label_room, y_length=box[3] - box[1] - 2 * label_room, tips=False,
-        axis_config={"color": colour(look["roles"]["outline"]), "stroke_width": space["stroke"]["normal"],
+        axis_config={"color": colour(look["roles"]["outline"]), "stroke_width": space["stroke"]["thin"],
                      "include_numbers": numbers, "font_size": look["sizes"]["label"]},
     ).move_to([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 0])  # fmt: skip
     labels = M.VGroup()
@@ -473,7 +473,7 @@ def derivation(look: dict, lines: list[str], name: str = "SIDE") -> M.VGroup:
     if len(lines) > most:
         raise ValueError(f"at most {most} lines of a derivation on screen; fade or move older lines first")
     rows = [maths(look, *(line.split("=", 1)[0], "=", line.split("=", 1)[1]) if "=" in line else (line,)) for line in lines]
-    group = M.VGroup(*rows).arrange(M.DOWN, buff=look["layout"]["space"]["normal"], aligned_edge=M.LEFT)
+    group = M.VGroup(*rows).arrange(M.DOWN, buff=look["layout"]["space"]["gap"]["small"], aligned_edge=M.LEFT)
     anchors = [row[1].get_x() for row in rows if len(row) == 3]
     for row in rows:  # every '=' under the first one
         if len(row) == 3 and anchors:
@@ -486,8 +486,8 @@ def bridge(look: dict, covered: str, upcoming: str) -> M.VGroup:
     space = look["layout"]["space"]
     done = node(look, covered, "dim")
     now = node(look, upcoming, "focus")
-    row = M.VGroup(done, now).arrange(M.RIGHT, buff=2 * space["loose"])
-    arrow = M.Arrow(done.get_right(), now.get_left(), buff=space["tight"], color=colour(look["roles"]["secondary"]))
+    row = M.VGroup(done, now).arrange(M.RIGHT, buff=2 * space["gap"]["medium"])
+    arrow = M.Arrow(done.get_right(), now.get_left(), buff=space["gap"]["tiny"], color=colour(look["roles"]["secondary"]))
     return place(look, M.VGroup(row, arrow), "MAIN")
 
 

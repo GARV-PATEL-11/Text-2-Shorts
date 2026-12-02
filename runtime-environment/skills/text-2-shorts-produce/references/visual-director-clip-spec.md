@@ -95,7 +95,7 @@ t=11.0-14.0 "Then we take a step downhill, along the slope."
   motion : the horizontal axis draws from its left end to its right end,
            then the vertical axis draws upward from the origin; tick
            marks appear as each axis passes them
-  where  : MAIN_CANVAS, lower two thirds, origin toward the lower left
+  where  : MAIN_NARROW, self.axes(...): origin toward the lower left
   look   : THIN stroke, TPL.dim; ticks, no numbers
   speech : "Here is the loss"
   why    : sets up the space where every weight has a loss
@@ -218,13 +218,13 @@ Anims    : Create, Write, GrowFromCenter, GrowArrow, MoveAlongPath, FadeOut
 Wrappers : AnimationGroup ([2.01] with [2.02], [2.03])
 Updaters : always_redraw (w_marker)
 
-8. FRAME SNAPSHOT
-TOP_STRIP   : empty
-MAIN_CANVAS : axes (TPL.dim) with labels; U-curve (TPL.accent); ball
+8. FRAME SNAPSHOT (pattern GRAPH)
+TITLE       : scene_title (held from Clip 1)
+MAIN_NARROW : axes (TPL.dim) with labels; U-curve (TPL.accent); ball
               (TPL.focus) halfway down the left arm; dashed marker
               from ball to axis
-SIDE_PANEL  : empty
-BOTTOM_BAR  : empty
+SIDE        : empty
+CAPTION     : empty
 
 9. TRANSITION OUT
 Everything visible stays for Clip 3; only slope_arrow was removed, at [2.10].
@@ -241,4 +241,4 @@ Everything visible stays for Clip 3; only slope_arrow was removed, at [2.10].
 | K6 | Every event changes one object, or one listed wave (D15) | Split the event |
 | K7 | All the clip's words appear in SPEECH and in the events' speech lines, in order (D16) | Realign speech to events |
 | K10 | No forbidden phrase (D10); Q1-Q4 on every event >= 1.5 s (D11); collections broken down (D12) | Expand the event |
-| K14 | OBJECT STATES "start" is the clip's `entry`, "end" is its `exit`; TRANSITION OUT agrees with `transition_out` | Fix the states or the transition |
+| K14 | OBJECT STATES "start" is the clip's `entry`, "end" is its `exit`; TRANSITION OUT agrees with `transition_out` (fade only when nothing carries over); every object has a zone of the clip's pattern; holds ≥ the minimum reading time | Fix the states, the transition or the layout |

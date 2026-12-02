@@ -45,8 +45,10 @@ def content_top(inset: float) -> float:
 # Measured with Manim 0.20.1 and the kit's fonts: a line of text is 0.0126 units tall per point (0.0135 with leading);
 # an average character is 0.0060-0.0070 units wide per point (0.0078 keeps the widest fonts inside the limit).
 LINE_PER_POINT, CHAR_PER_POINT = 0.0135, 0.0078
-SPACE = {"tight": 0.1, "normal": 0.25, "loose": 0.5, "arrow_buff": 0.25, "stroke": {"thin": 1, "normal": 2, "bold": 4,
-         "heavy": 6}, "dot": {"small": 0.04, "normal": 0.08, "large": 0.12}}  # fmt: skip
+# The size tokens the plans already use (rule D8): gaps are Manim's named buffers.
+SPACE = {"gap": {"tiny": 0.1, "small": 0.25, "medium": 0.5, "large": 1.0}, "arrow_buff": 0.25,
+         "stroke": {"hairline": 1, "thin": 2, "normal": 4, "thick": 6},
+         "dot": {"tiny": 0.04, "small": 0.06, "medium": 0.08, "large": 0.12}}  # fmt: skip
 Z = {"backdrop": -100, "content": 0, "emphasis": 100, "caption": 200, "border": 400, "subtitles": 500}
 READING = {"words_per_second": 3.0, "formula_symbol_seconds": 0.15, "diagram_part_seconds": 0.4, "floor": 0.8}
 SIDE_FRACTION = 0.35  # of the main area's width, when a side panel is used
@@ -100,7 +102,7 @@ def subtitle_band(look: dict, frame_height: float) -> tuple[float, float] | None
     style, position = look["subtitle_style"], look["caption_position"]
     height = style["max_lines"] * style["font_size"] * LINE_PER_POINT + (1.4 * style["padding"] if style.get("box") else 0)
     edge = max(position["edge_offset"], look["border_style"].get("inset", 0) + 0.05)
-    half, clearance = frame_height / 2, SPACE["normal"]
+    half, clearance = frame_height / 2, SPACE["gap"]["small"]
     if position["anchor"] == "top":
         return round(half - edge - height - clearance, 2), half
     return -half, round(-half + edge + height + clearance, 2)
@@ -121,7 +123,7 @@ def layout(look: dict) -> dict:
         y0 = max(y0, band[1])
     elif band:
         y1 = min(y1, band[0])
-    sizes, gap = look["typography"]["sizes"], SPACE["normal"]
+    sizes, gap = look["typography"]["sizes"], SPACE["gap"]["small"]
     title_h = round(sizes["title"] * LINE_PER_POINT + gap, 2)
     caption_h = round(sizes["caption"] * LINE_PER_POINT + gap, 2)
     main = [x0, round(y0 + caption_h + gap, 2), x1, round(y1 - title_h - gap, 2)]

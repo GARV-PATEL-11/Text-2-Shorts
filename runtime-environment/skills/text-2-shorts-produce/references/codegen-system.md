@@ -74,57 +74,27 @@ NEVER use Manim color constants (WHITE, BLUE, YELLOW_C, ...) or any hex
 value not in TEMPLATE_REFERENCE (rules C1-C3).
 ```
 
-### 5.2 Size tokens (rule D8)
+### 5.2 Size tokens (rule D8) and 5.3 zones: references/layout-standards.md
 
 ```text
-Font sizes from TEMPLATE's TEXT line (never invented):
-    TITLE -> title   HEADING -> heading   BODY -> body
-    LABEL -> label   CAPTION -> caption   FORMULA -> the MathTex size
-Every Text and MarkupText takes font=TEMPLATE's font.
-
-Gaps and padding (Manim's named buffers, as rule L2 requires):
-    TINY    -> SMALL_BUFF       (0.1)
-    SMALL   -> MED_SMALL_BUFF   (0.25)
-    MEDIUM  -> MED_LARGE_BUFF   (0.5)
-    LARGE   -> LARGE_BUFF       (1.0)
-
-Dot radius:
-    TINY -> 0.04   SMALL -> 0.06   MEDIUM -> DEFAULT_DOT_RADIUS (0.08)
-    LARGE -> 0.12
-
-Stroke width:
-    HAIRLINE -> 1   THIN -> 2   NORMAL -> 4   THICK -> 6
-
-Larger shapes (axes, panels, curves) are sized from their zone, as
-fractions of config.frame_width / config.frame_height (rule L1).
-```
-
-### 5.3 Zones (rules D2, L1)
-
-```text
-Zone anchors, as fractions of the frame radii. Never hardcode coordinates.
-    FX, FY = config.frame_x_radius, config.frame_y_radius
-    TOP_STRIP   = UP * FY * 0.80
-    MAIN_CANVAS = DOWN * FY * 0.10
-    SIDE_PANEL  = RIGHT * FX * 0.62
-    BOTTOM_BAR  = the bottom of TEMPLATE's SAFE AREA (y_min): align the
-                  object's bottom edge to it; with subtitles on, below it
-                  is the subtitle band, and ./check fails (IN_SUBTITLE_BAND)
-    CENTER      = ORIGIN
-    FULL_SCREEN = ORIGIN   (and scale_to_fit_width(config.frame_width
-                            - 2 * MED_LARGE_BUFF))
-Everything stays inside TEMPLATE's SAFE AREA inset from every edge.
-If SIDE_PANEL is used, MAIN_CANVAS shifts left: LEFT * FX * 0.30 + its
-vertical offset, so the two never overlap.
+Sizes, gaps, strokes, dot radii and zones come from references/layout-standards.md (generated from the
+template's layout) and this video's TEMPLATE brief (its SAFE AREA and ZONES). Never invent one.
+Text: self.text(words, style, role) / self.math(*tex) give the template font, the style's size, the role's
+colour. Gaps are Manim's named buffers: TINY SMALL_BUFF · SMALL MED_SMALL_BUFF · MEDIUM MED_LARGE_BUFF ·
+LARGE LARGE_BUFF. Strokes, dot radii: the tables in layout-standards.md.
+Zones (TITLE, MAIN, MAIN_NARROW, SIDE, LEFT, RIGHT, CAPTION, FULL) are boxes: put everything in its plan zone
+with the helpers (self.title, self.caption, self.place, self.flow, self.axes, self.derivation, self.bridge,
+self.label). Never compute a position from config.frame_*, never to_edge/to_corner for content, never a
+literal coordinate (rule LG2): ./check fails content in the Faraday mark's band or the subtitle band.
 ```
 
 ### 5.4 Position phrases
 
 | Plan phrase | Code |
 |---|---|
-| "pinned to the top edge" | `obj.to_edge(UP, buff=MED_LARGE_BUFF)` |
-| "in the upper-left corner" | `obj.to_corner(UL, buff=MED_LARGE_BUFF)` |
-| "in ZONE" | `obj.move_to(ZONE)` |
+| "the scene title" | `title = self.title("...")` (once per scene, LG1) |
+| "in ZONE, against its left edge" | `self.place(obj, "ZONE", align="left")` |
+| "in ZONE" | `self.place(obj, "ZONE")` |
 | "directly below X with a SMALL gap" | `obj.next_to(X, DOWN, buff=MED_SMALL_BUFF)` |
 | "right of X, aligned with its top" | `obj.next_to(X, RIGHT, aligned_edge=UP)` |
 | "horizontally centered on X" | `obj.match_x(X)` |
@@ -148,10 +118,7 @@ import random                  # only if the plan uses randomness
 import numpy as np
 
 # PART A: constants (section 5)
-TPL_TEXT = "..."               # colors from TEMPLATE_REFERENCE
-FS_TITLE = 48                  # size tokens, from TEMPLATE's TEXT line
-FX, FY = config.frame_x_radius, config.frame_y_radius
-TOP_STRIP = UP * FY * 0.80     # zones
+TPL_TEXT = "..."               # colors from TEMPLATE_REFERENCE (shapes; text takes role= in self.text)
 # Clip lengths from CLIP_TIMINGS (the voice), not the plan's estimates
 CLIP_1_SECONDS = 6.3
 
@@ -316,16 +283,17 @@ Run each check; fix failures; check again.
 |---|---|---|
 | X1 | Every OBJECT_REGISTRY row is created once in _build_objects | Add or deduplicate |
 | X2 | Every event ID in the plan appears in a comment, in order, with its code | Implement the missing event |
-| X3 | Each clip's play and wait durations sum to its length; total equals the plan's duration | Correct run_times, offsets or waits |
+| X3 | Each clip's play and wait durations sum to its CLIP_TIMINGS length (the voice decides, not the plan's estimate) | Correct run_times, offsets or waits |
 | X4 | No object appears before its ENTERS event or is removed before its EXITS event | Move the call |
 | X5 | Every name is allowed (CG2); no banned or renamed API | Replace and report |
-| X6 | Every color is a TPL_ constant; no Manim color constants or foreign hex (CG3) | Replace |
+| X6 | Every color is a TPL_ constant or a role= of a helper; no Manim color constants or foreign hex (CG3) | Replace |
 | X7 | Every Tex/MathTex literal is raw; MathTex splits match the registry (CG8) | Fix the literal |
 | X8 | No two animations on the same mobject in one play() (mistake S2) | Chain with .animate or split |
 | X9 | Every self.wait() uses duration, never run_time (mistake E3) | Fix the call |
 | X10 | Updaters: dt where time-based, no Text/MathTex inside, removed when done (CG9) | Rewrite the updater |
 | X11 | First line is `from manim import *`; class name equals SCENE_CLASS_NAME; no TODO, pass or undefined names | Fix |
 | X12 | Each _clip_N ends on its hold, at exactly its CLIP_TIMINGS length; no next_section, no background (CG13) | Fix the clip |
+| X13 | Every object sits in its LAYOUT_PLAN zone through a helper; no frame maths, to_edge/to_corner or literal coordinates; at most the pattern's text blocks and diagrams on screen (layout-standards LG1-LG10) | Place it with the helper; split the clip's content |
 
 ## 10. Output format
 

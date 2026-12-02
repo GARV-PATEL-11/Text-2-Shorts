@@ -76,16 +76,15 @@ D2. RELATIVE POSITIONS ONLY
     Describe positions with zone names, edges and corners, or relative
     to other registry objects. NEVER write coordinates or numbers for
     position (no [3.5, 0, 0], no x=4.2).
-    Zone names (the only ones allowed, here and in plan.json):
-        TOP_STRIP    top band of the frame, for titles
-        MAIN_CANVAS  the central working area
-        SIDE_PANEL   a right-hand column, for equations and notes
-        BOTTOM_BAR   bottom band, for captions and summaries
-        CENTER       frame center
-        FULL_SCREEN  the whole frame inside the template's safe area
-    The code agent converts zones to coordinates using rule L1, inside
-    TEMPLATE's SAFE AREA. Portrait renders keep the same zone names.
-    Allowed:   "pinned to the top edge, horizontally centered"
+    Zones and patterns: references/layout-standards.md (the only ones
+    allowed, here and in plan.json): TITLE (the scene's one title),
+    MAIN, MAIN_NARROW + SIDE (formulas, notes), LEFT + RIGHT
+    (comparisons, same scale), CAPTION (one line, above the subtitles),
+    FULL. Each clip names one pattern (TITLE_CARD, BRIDGE, FOCUS,
+    EXPLAIN, COMPARE, FLOW, GRAPH, DERIVATION, SUMMARY) and stays within
+    its budget. The TEMPLATE brief gives each zone's box; the code agent
+    places objects with its helpers.
+    Allowed:   "TITLE zone" · "in SIDE, against its top edge"
                "directly below slope_label with a SMALL gap"
     Forbidden: "move_to([0, 3.5, 0])", "x in [-7.1, 1.5]"
 
@@ -194,6 +193,6 @@ D18. THE LOOK IS DESCRIBED
 D19. CONTINUITY WITHOUT CARRY-OVER
     When this scene recalls an earlier one (from PREVIOUS_SCENES), name
     the recall in CONTINUITY, rebuild the visual from nothing, and keep
-    the same object name, look, color role and zone it had before, so
+    the same object name, look, color role, zone and scale it had before, so
     the viewer recognizes it.
 ```
