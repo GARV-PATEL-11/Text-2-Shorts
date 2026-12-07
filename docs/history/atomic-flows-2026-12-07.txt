@@ -1,0 +1,337 @@
+TEXT-2-SHORTS: EVERY FLOW AS SMALL ATOMIC STEPS (2026-12-07)
+============================================================
+Goal: break each flow into small steps that do one job, so that:
+- each step reads only what it needs,
+- each step re-runs only when its own inputs change,
+- each step runs on the cheapest worker that can do it.
+
+Builds on improvement-suggestions-2026-12-07.txt. Grounded in driver.py,
+SKILL.md, schemas/plans.py, schemas/script.py and the Fourier run
+(spend $70.71, 76% Opus).
+
+Workers, cheapest first:
+  CODE    Python in text-2-shorts. No tokens.
+  HAIKU   Claude Haiku.
+  SONNET  Claude Sonnet.
+  OPUS    Claude Opus.
+  USER    a decision the user makes.
+
+
+PART 1. WHAT EVERY ATOMIC STEP MUST HAVE
+----------------------------------------
+
+R1. One job and one output.
+    Each step writes one file, or one named part of a file, checked
+    against one schema.
+
+R2. One task file.
+    The CLI writes a task file holding only that step's inputs and the
+    reference sections it needs. Never "read these 7 references".
+
+R3. A code gate straight after.
+    Code checks the output before anything else runs.
+
+R4. A fingerprint.
+    The step's inputs are hashed. Unchanged inputs mean the step is
+    skipped. A change re-runs only the unit that changed (that clip, that
+    scene), never the whole stage.
+
+R5. The cheapest worker that can do it.
+    A step goes to an LLM only when it needs judgment or writing.
+    Anything rule-based is CODE.
+
+R6. A failure names its unit and its finding.
+    The fix step gets only the failing unit, the finding and the one
+    reference card that matches it, not the whole history.
+
+R7. A cap, then the user.
+    At most 3 attempts per step. After that the user decides; the step
+    never moves on quietly.
+
+R8. Split only where it pays.
+    Every subagent launch has a fixed cost: the agent file, the tool list
+    and the system prompt. Split a step only when its own work is bigger
+    than that cost. Otherwise send several units of the same kind to one
+    agent call, for example "fix SSML in clips 2, 3 and 5".
+    Measure the fixed cost first with `text-2-shorts report`.
+
+R9. The orchestrator is code.
+    `next` already decides the order. CODE steps run directly in the
+    server, without an LLM turn. The LLM session only talks with the user
+    and hands out LLM steps.
+
+
+PART 2. THE FLOWS, STEP BY STEP
+-------------------------------
+Each step lists: worker, input → output, then what checks it and what
+makes it run again.
+(*) marks a step that is an LLM step today and should become CODE.
+
+
+FLOW 1: REQUIREMENTS
+
+1.1  HAIKU   user's message → brief.json
+     Checked by: validate brief.
+     Runs again: the user changes the request.
+
+1.2  SONNET  brief → topics.md
+     Checked by: CODE counts topics against the brief's minutes and
+     audience (not fixed numbers).
+     Runs again: the brief changes.
+
+1.3  SONNET  one topic → one section of content.md, all topics in
+     parallel.
+     Checked by: CODE (the section exists, its length is within limits).
+     Runs again: only that topic changes.
+
+1.4  SONNET  one section → accuracy findings, only for sections that
+     changed. Fixes 1.3 for that section only.
+
+1.5  USER    approve requirements.
+
+
+FLOW 2: OUTLINE
+
+2.1  CODE    the chosen approach → its rules section only (already
+     exported to references).
+
+2.2  OPUS    brief + topics + approach rules → outline.json (segments,
+     objectives, durations, order). This is the one structural decision.
+     Checked by: CODE checks order, counts and timing (exists).
+
+2.3  OPUS    refactor: only the segments named in the change request,
+     then CODE re-checks.
+
+2.4  USER    CP0.
+
+
+FLOW 3: SCRIPT (per scene)
+
+3.1  (*) CODE  outline → the index scene's preview list and the scene
+     list. The index scene's narration is the only part an LLM writes.
+
+3.2  OPUS or SONNET [DECISION]  one scene's task → script/sNN.json, all
+     scenes in parallel.
+     Input: its outline segment, plus the previous scene's objective and
+     last sentence, plus the next scene's objective. Never the whole
+     script.
+     Runs again: only that scene's segment or change request changes.
+
+3.3  (*) CODE  merge script/sNN.json → script.json.
+
+3.4  CODE    whole-script checks: word budget, bridges, objective
+     coverage.
+     A failure names the scene, and only that scene goes back to 3.2.
+
+3.5  SONNET  accuracy review per scene, only for scenes that changed.
+
+3.6  USER    CP1, per scene.
+
+3.7  A change request re-runs 3.2 for that scene only, then 3.3 to 3.5
+     for that scene.
+
+
+FLOW 4: PLANS (scene, then clip)
+
+4.1  OPUS    one scene's script → plan skeleton: the clip split, each
+     clip's objective, its narration slice, its beats and its layout
+     pattern.
+     Runs again: that scene's script changes.
+
+4.2  CODE    the clips' narration joined together must equal the scene's
+     script, word for word (exists).
+
+4.3  SONNET, OPUS after 2 failures [DECISION]  one clip → its visual
+     plan: visual_intent, zones, entry and exit state, manim_topics and
+     delivery hints (emphasis words, pauses).
+     Runs again: only that clip's slice changes.
+
+4.4  (*) CODE  continuity chain: clip n's exit equals clip n+1's entry.
+     A failure names the clip pair.
+
+4.5  CODE    layout check: the pattern and its zones (exists).
+
+4.6  (*) CODE  SSML, built from narration + delivery hints + beats.
+     The pause caps and the "no rate change" rule are enforced by
+     construction.
+     Today an LLM writes the SSML and the audio-refactorer repairs it.
+
+4.7  (*) CODE  execution_plan: generate it from the clip plans if it
+     only restates them; otherwise keep it in 4.1. Check what it holds
+     first.
+
+4.8  SONNET  plan-critic per clip, only for clips that changed. Plus one
+     check per scene that the clips hang together.
+
+4.9  The fix for a clip finding re-runs 4.3 for that clip, with the
+     finding.
+
+4.10 USER    CP2.
+
+
+FLOW 5: VOICE (all CODE except the checkpoint)
+
+5.1  CODE    voice one clip. Runs only when that clip's SSML hash
+     changed (exists).
+
+5.2  CODE    word timings → each beat's spoken time (exists in
+     production.py).
+
+5.3  CODE    spoken words vs narration: any word missing or added is an
+     error.
+
+5.4  USER    narration checkpoint: hear each clip and edit its words.
+     An edit re-runs 4.6 → 5.1 → 5.2 for that clip only.
+
+
+FLOW 6: BUILD (per clip, not per scene)
+
+6.1  (*) CODE  clip task file. It holds:
+     - the clip's plan
+     - its entry state
+     - its beats' spoken times
+     - the layout section for its pattern
+     - the helper API
+     - only the Manim cards listed in its manim_topics
+
+6.2  (*) CODE  clips with a fixed shape are built from a template, with
+     no LLM: TITLE_CARD, BRIDGE and SUMMARY. The helpers (title, bridge,
+     caption) already exist.
+
+6.3  OPUS    every other clip: clip task → one _clip_N method.
+     Clips are built in parallel when their entry state is known.
+
+6.4  CODE    static check of that clip. Cheapest, so it runs first.
+
+6.5  CODE    layout probe of that clip only.
+
+6.6  CODE    draft render of that clip only (TEXT_2_SHORTS_TARGET_CLIP
+     exists).
+
+6.7  CODE    sync check: beats wait for the voice (suggestions 1-4), so
+     only a late picture can fail, and the failure says by how much.
+
+6.8  The fix for a failure gets that clip's code, the finding and the
+     matching mistake card (doc_cards.py). Same worker, cap 3, then the
+     user.
+
+6.9  CODE    compose the scene from its clips, then accept (exists).
+
+
+FLOW 7: REVIEW
+
+7.1  CODE    scene preview (exists).
+
+7.2  (*) CODE  frames taken at each beat's shown time, instead of every
+     t seconds. Fewer images, and each one is the moment that matters.
+
+7.3  SONNET  video-critic per clip, only for clips whose code or audio
+     changed.
+
+7.4  (*) CODE  route each finding:
+     - sync → 4.6 / 5.1 (now rare)
+     - visual → 6.8 for that clip
+     - wording → 5.4
+     Today the session decides the route.
+
+7.5  USER    CP3.
+
+
+FLOW 8: FINAL (all CODE except the optional pass and the checkpoint)
+
+8.1  CODE    title card and end card, cached by fingerprint.
+
+8.2  CODE    assemble with a single encode pass.
+
+8.3  CODE    final checks: drift, silence, black or frozen frames,
+     loudness, format.
+
+8.4  CODE    a failure re-assembles, or re-renders the named scene only.
+     Cap 3, then the user.
+
+8.5  SONNET  (optional) one whole-video pass over a contact sheet of the
+     scene joins.
+
+8.6  USER    CP4.
+
+
+PART 3. ORCHESTRATION
+---------------------
+
+O1. CODE steps run without an LLM turn.
+    voice, preview, accept, final, merge, SSML, routing and checks run
+    directly in the server or the CLI. Today the Haiku session runs each
+    command as a turn, with its context growing every time (546k tokens
+    by the end of the Fourier run).
+
+O2. `next` returns only LLM steps and ask_user.
+    The session's job shrinks to two things: hand out the LLM steps it is
+    given, and talk with the user.
+
+O3. Long CODE steps run as server background jobs with progress (F53).
+
+O4. A fresh session at each checkpoint, with your chat instructions kept
+    in a run file [DECISION].
+
+O5. Independent units run in parallel:
+    - scenes in flow 3
+    - clips in 4.3 and 6.3
+    - critics alongside the next unit's generator
+
+
+PART 4. LLM WORK THAT BECOMES CODE
+----------------------------------
+- SSML (4.6)
+- title, bridge and summary clips (6.2)
+- the index scene's structure (3.1)
+- merging the script (3.3)
+- the continuity check (4.4)
+- task files with only the reference sections needed (6.1)
+- sync timing (6.7)
+- frame selection (7.2)
+- routing findings to the right step (7.4)
+- running commands (O1)
+
+
+PART 5. WHAT THIS REMOVES (measured in the Fourier run)
+-------------------------------------------------------
+- Session context growing to 546k tokens: O1, O2, O4.
+- Planners re-reading 154k tokens of references per run: R2, 6.1.
+- 19 planner runs for 7 scenes, half of them refactors: 4.3 and 4.9
+  re-plan one clip, not a whole scene.
+- 27 builder runs for 7 scenes: 6.2 skips the fixed-shape clips; 6.3 and
+  6.8 rebuild one clip, not a scene; 6.7 removes the sync rebuilds.
+- Audio-refactorer runs: 4.6 and 6.7. SSML is right by construction, and
+  so is beat timing.
+- Critic rounds over unchanged clips: 4.8 and 7.3 review only what
+  changed.
+
+
+PART 6. WHEN NOT TO SPLIT
+-------------------------
+- When the unit is smaller than a subagent's fixed cost (R8): batch it.
+- When the judgment needs the whole scene, for example whether the clips
+  tell one story. Keep one scene-level check (4.8) instead of
+  cross-checking clip by clip.
+- When parallel units share a decision. Parallel s06/s07 planners both
+  failed on the same colour role (F33), so decide shared choices
+  (color_roles) in 4.1 before splitting into clips.
+
+
+PART 7. ORDER OF WORK
+---------------------
+1. R4 fingerprints per clip and per scene. fingerprints.py exists; extend
+   it to clip level.
+2. O1 and O2: CODE steps run without the session.
+3. 6.1 to 6.9: build per clip, with beats that wait for the voice.
+4. 4.6: SSML by code.
+5. 6.2: template clips.
+6. 3.1 to 3.7: script per scene.
+7. 4.3 to 4.9: plans per clip.
+8. 7.2 to 7.4: critique per clip and routing by code.
+9. 8.1 to 8.4: final by code.
+
+Decisions needed from you:
+- 3.2: script writing on Opus or Sonnet?
+- 4.3: clip plans on Sonnet, moving to Opus after 2 failures?
+- O4: a fresh session per checkpoint?

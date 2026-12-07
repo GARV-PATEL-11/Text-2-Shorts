@@ -1,0 +1,313 @@
+TEXT-2-SHORTS: SUGGESTED CHANGES (2026-12-07)
+=============================================
+Goal: videos that look better designed, keep audio and video in sync, and
+use fewer tokens.
+
+Sources: fourier-run-notes-2026-12-01.md, fourier-log-review-2026-12-02.md,
+iterative-refinement-review-2026-12-02.md, hardcoding-audit-2026-12-02.md,
+scene-workflow-plan-2026-12-02.md, and the code on CCW-V02 at d7e3c53.
+
+Fourier run cost: $70.71 in all (Opus $53.96 = 76%, Sonnet $10.15,
+Haiku $6.60).
+
+Each point is one change. Points are in the suggested order of work.
+[DECISION] marks a point that needs your approval first.
+
+
+A. SYNC: AUDIO AND VIDEO
+------------------------
+
+1.  Make self.beat(n) wait for the voice.
+    Today it only records a timestamp (backend/tools/scene_harness.py:168).
+    Instead, the harness waits until beat n's phrase is about to be spoken,
+    then lets the animation play. A picture can never arrive early.
+    Where: scene_harness.py.
+
+2.  Pass each beat's spoken time to the harness.
+    production.py:172 already computes spoken_at from the voice's word
+    timings. Send it in an environment variable (for example
+    TEXT_2_SHORTS_BEATS), the same way subtitles go in
+    TEXT_2_SHORTS_SUBTITLES.
+    Where: production.py, scene_harness.py.
+
+3.  Fail the gate with exact numbers when a picture is late.
+    Example: "s02c03 beat 4 is 0.7 s late; shorten the play before it by
+    0.7 s". The builder can then fix it in one pass, without guessing.
+    Where: scene_gates.py, layout_probe.py.
+
+4.  Let the harness pad each clip to its voice length.
+    At the end of each clip the harness adds a wait up to the clip's
+    CLIP_TIMINGS length. The builder no longer adds up run_times, so rules
+    X3 and X12 come off its checklist.
+    Where: scene_harness.py (_as_section), codegen-system.md.
+
+5.  Add a word-level sync helper, self.at_word("this").
+    It waits until a given word is spoken. The subtitle word times are
+    already there. Highlights then land exactly on "this", "here" or
+    "notice" (criterion V-G1).
+    Where: scene_harness.py, codegen-system.md.
+
+6.  Shrink the timing sections of codegen-system.md.
+    Once points 1-5 exist, remove the hand-timing arithmetic and the
+    "land each event on the phrase" instructions.
+    Benefit: fewer builder tokens and fewer mistakes.
+
+7.  [DECISION] Reverse the direction of sync.
+    The 2026-12-01 rule says "audio follows the built video". With points
+    1-4, the video follows the audio automatically. The audio-refactorer is
+    then needed only for pauses that carry meaning, not for timing repairs.
+
+8.  One speaking-rate table instead of three (F28).
+    Today there are 130/150/170 in requirements.md, 110/140/165 in the
+    outline prompts, and 150 in schemas/script.py.
+    Keep one function that maps brief.pace to the template's
+    base_wpm × rate, and export it to the references.
+
+9.  A sync problem that is still open at the cap goes to the user, not to
+    the video-critic.
+    Today a scene that is still out of sync after 3 audio-refactorer
+    rounds is critiqued anyway.
+    Where: driver.py.
+
+
+B. FLOW AND ORCHESTRATION
+-------------------------
+
+10. [DECISION] Start a fresh run session at each checkpoint (F65).
+    The Haiku session grew from 37k to 546k tokens with no compaction,
+    which cost 62.7M cache-read tokens. state.json already carries the
+    run's state.
+
+11. Keep your chat instructions across fresh sessions.
+    Write each standing instruction you give in chat to a run file (for
+    example notes.md). The SessionStart hook reads it back in, which
+    removes the "it forgets instructions" downside of point 10.
+    Where: hook_command.py, workspace/CLAUDE.md.
+
+12. One pipeline agent per scene (F48).
+    One agent runs task → build → ./check → accept → preview → critic for
+    its scene. The session sees one result per scene instead of every
+    step, and scenes stop waiting for the slowest builder.
+
+13. At a loop's cap, ask the user.
+    Offer three choices: accept the issues, give a hint, or allow one more
+    round. Today the loop moves on quietly (driver.py:192-197).
+
+14. Cap the loops that have no cap today.
+    These are validation fixes (outline, script, plan), the hook's write
+    retries and final-render retries. Use count_attempt, which never fired
+    in the Fourier run (F76).
+
+15. Allow one check-only round after the cap for a late fix.
+    The round can only confirm the fix or list what it broke, and it does
+    not count toward the cap.
+    Where: critiques.py.
+
+16. Write scene scripts one scene at a time (scene-workflow plan, stage C).
+    Each scene is approved on its own. Changing s03 then makes only s03's
+    plan stale.
+
+17. Leave narration out of clip_key (scene-workflow plan, stage E).
+    A one-word narration edit becomes re-voice + re-time instead of an
+    Opus scene rebuild.
+
+18. Add a narration and SSML checkpoint (scene-workflow plan, stage E).
+    Voice every clip after CP2, then show the words, the delivery and the
+    measured seconds for each clip, so you can edit them before anything
+    is built.
+
+19. Give the final stage a fix loop.
+    A media ERROR hands out a fix step (re-assemble, or re-render the
+    named scene), and CP4 is offered only when every check passes.
+    Today the driver goes to CP4 whatever the checks say
+    (driver.py:524-540).
+
+20. Run "final" as a server background job with progress (F53), not inside
+    a console turn.
+
+21. Run each scene's plan-critic alongside the next scene's planner (F33).
+
+
+C. AGENTS AND PROMPTS
+---------------------
+
+22. Each generator checks itself against its critic's basic criteria.
+    Before handing back, the script-writer checks the S-B criteria, the
+    scene-planner P-B, and the scene-builder V-B. Every basic issue a
+    critic finds costs one Sonnet round plus one Opus refactor.
+
+23. Refactor modes re-run their own self-check on what changed.
+    Then they reply per issue: "resolved" or "declined, because ...".
+    This also restores K1-K13 for plan refactors, which the F66 change
+    dropped.
+    Where: scene-planner.md, script-writer.md, a short R/plan-checks.md.
+
+24. Rebuilds and refactors get the full feedback.
+    That means every error, not only errors[:3], plus the last critique's
+    issues and strengths and the last gate findings.
+    Where: driver.py:305/330/372, scene_code.py:174-180.
+
+25. Every agent re-reads the file it wrote before replying.
+    This catches truncated or merged writes.
+
+26. Fix the prompt inconsistencies listed in the iterative-refinement
+    review, item 9:
+    - who refactors the script
+    - "then run the accuracy-reviewer" in script-review.md
+    - the accuracy route says "request mode"
+    - the audio-refactorer's read list
+    - the reply format
+    - the protocol's numbering
+    - the V-G2 note in the wrong table
+
+27. Fix the scene-builder's contradictions (hardcoding audit, item 10):
+    - which commands it may run
+    - which imports it may use
+    - the X3 vs CG6 duration rule
+    - the 0.2 s vs 0.35 s timing tolerance
+
+28. Add an SSML checklist to audio-ssml.md.
+    Each break stays within its cap, breaks fall where the plan holds,
+    and there are no rate changes for timing.
+
+29. After voice runs, compare the spoken words with the narration.
+    Any word missing or added is an error.
+
+
+D. TOKEN USAGE
+--------------
+
+30. [DECISION] Run planner refactor passes on Sonnet instead of Opus.
+    Planners were 76% of spend, and about half of the 19 planner runs
+    were refactors. Today's policy says refactors run on Opus.
+
+31. Load the Manim reference only when it is needed.
+    All three files (about 10.3k words) load into every builder task, and
+    there were 27 builder runs.
+
+32. Cut the layout parts of manim-construction-patterns.md.
+    The zone helpers (place, fit, flow, axes, derivation) now do the
+    layout, so the hand-placement guidance can go.
+
+33. Load manim-common-mistakes.md cards only when ./check fails.
+    Use the gate's error codes and the existing doc_cards.py.
+
+34. Write task briefs to files that agents Read once (F34).
+    Planners paged a 120 KB brief with head and tail.
+
+35. Give plan-task section views, and keep plan.json under the 25k-token
+    read limit (F68). It hit that limit 5 times.
+
+36. Give planner refactors a delta brief.
+    Send only the issues and the affected clips, not the full reading
+    list. Each full read cost about 154k cache-write tokens (F66).
+
+37. Move the shared rules VP1-VP15 out of the 8 outline references into
+    one file. Only one outline reference loads per run, so this is low
+    priority.
+
+38. Remove the rules that appear in several places, keeping one source
+    for each (layout plan):
+    - edge margin: 5 places
+    - zone lists: 5
+    - lead-in and hold: 6
+    - "never set the background": 6
+    - "one role per symbol": 6
+
+
+E. VISUAL DESIGN
+----------------
+
+39. Add a themed title card and end card (scene-workflow plan, stage F).
+    The look_renderer draws them, with no Claude call, cached by
+    fingerprint.
+
+40. Add a camera helper, self.focus(target).
+    It zooms and pans with MovingCameraScene. The Manim reference
+    documents camera moves, but the harness doesn't offer them, so scenes
+    stay static.
+
+41. Keep objects that continue across a clip cut on screen.
+    Fade only at scene boundaries. The standards still disagree on this.
+
+42. Turn the lint for literal colours and sizes in scene code from a
+    warning into an error. Variants and reshuffle depend on scene code
+    using the helpers.
+
+43. Make variants deterministic, and add typography and spacing groups
+    (scene-workflow plan, stage B). No random choice, and every variant
+    is stored so it can be reproduced.
+
+44. Add more layout patterns where there is no standard yet:
+    - flowcharts: node size, spacing, maximum nodes
+    - aligning multi-line equations
+    - axes ranges and tick labels
+    - maximum text width
+    - how long a title stays on screen
+
+45. Add a whole-video critic pass.
+    It reviews one contact sheet across the scene joins. Nothing checks
+    the flow from one scene to the next today.
+
+46. Let the probe check the screen budget and shapes over text.
+    Today only critics judge these.
+
+47. Allow two-line subtitles again (F50).
+    Work out the subtitle band from the line count first.
+
+
+F. AUDIO QUALITY
+----------------
+
+48. Duck the music under the voice.
+    assemble_clips.py:239 mixes it at a flat -24 dB. ffmpeg's
+    sidechaincompress filter lowers the music while someone speaks.
+
+49. Let a transition overlap only the padding around a clip's words.
+    Where a transition is longer, the harness extends the padding with a
+    held frame (scene-workflow plan, stage F).
+
+50. Fade the music in on the title card and out on the end card.
+
+51. Estimate word timings for Polly generative voices (F6).
+    They return none today. Use forced alignment, or estimate from the
+    audio length, and warn in the voice picker.
+
+52. Make the final checks stricter.
+    They should fail on any of these:
+    - an unplanned silence over 1.5 s
+    - A/V drift over 1 frame at any join
+    - a black or frozen stretch outside the planned holds
+    The silence report names the timestamp and clip.
+
+
+G. RENDER SPEED
+---------------
+
+53. Render the final at 60 fps instead of 120.
+    You won't see the difference in Manim content, and the final render
+    (about 14 min) gets faster.
+
+54. Re-encode once when joining clips, not twice. That roughly halves the
+    joining time.
+
+55. Stop Manim's pypi.org version check on every render (F44).
+
+
+H. DECISIONS NEEDED FROM YOU
+----------------------------
+- Point 7:  should the video wait for the audio ("audio follows video"
+            reversed)?
+- Point 10: a fresh session per checkpoint, with chat instructions kept in
+            a file (point 11)?
+- Point 30: may planner refactors run on Sonnet?
+
+
+SUGGESTED ORDER
+---------------
+1. Points 1-7 (sync by construction).
+2. Points 10-14 (sessions and loop caps).
+3. Points 22-24 and 31-33 (self-checks and the Manim reference).
+4. Points 16-18 and 39 (stages C, E and F).
+5. Points 40 and 48 (camera helper and music ducking).
+6. The rest, as needed.
