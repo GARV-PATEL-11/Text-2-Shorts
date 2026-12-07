@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "Approval": {
+      "additionalProperties": false,
+      "description": "A checkpoint approval, bound to the fingerprint of exactly what was approved.",
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "fingerprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fingerprint"
+        },
+        "upstream": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "the earlier stages' fingerprints this approval was made on (M1)",
+          "title": "Upstream",
+          "type": "object"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "title": "Approval",
+      "type": "object"
+    },
+    "ClipBuild": {
+      "additionalProperties": false,
+      "description": "The last `accept` of a clip: READY with the key of the inputs it was built from, or FAILED.",
+      "properties": {
+        "status": {
+          "enum": [
+            "READY",
+            "FAILED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "open_findings": {
+          "description": "gate: CODE for every ERROR still open",
+          "items": {
+            "type": "string"
+          },
+          "title": "Open Findings",
+          "type": "array"
+        },
+        "key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "clip_key of the inputs the accepted code was built from",
+          "title": "Key"
+        },
+        "at": {
+          "default": "",
+          "title": "At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "ClipBuild",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "state.json \u2014 changed only by `approve`, `accept`, the hook and `status` (never by hand).",
+  "properties": {
+    "approved": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Approval"
+      },
+      "description": "requirements, template, outline, script, plan, scene:sNN, start:sNN, final",
+      "title": "Approved",
+      "type": "object"
+    },
+    "clips": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ClipBuild"
+      },
+      "description": "clip id \u2192 its last build",
+      "title": "Clips",
+      "type": "object"
+    },
+    "sessions": {
+      "description": "Claude Code transcript paths of this run",
+      "items": {
+        "type": "string"
+      },
+      "title": "Sessions",
+      "type": "array"
+    },
+    "status": {
+      "additionalProperties": {
+        "enum": [
+          "pending",
+          "in_progress",
+          "completed",
+          "failed",
+          "requires_refactoring",
+          "requires_user_approval",
+          "approved"
+        ],
+        "type": "string"
+      },
+      "description": "every stage, scene and clip \u2192 its status",
+      "title": "Status",
+      "type": "object"
+    },
+    "console_session": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the Claude Code session the website's console resumes",
+      "title": "Console Session"
+    },
+    "regate": {
+      "description": "scenes a reshuffle recoloured: their code must pass the gates again (accept)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Regate",
+      "type": "array"
+    },
+    "usage_ok": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the one batch the user let through past the usage gate (its hash)",
+      "title": "Usage Ok"
+    },
+    "builder_prompt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "hash of the scene-builder prompt this run was made with: part of every clip key (D3)",
+      "title": "Builder Prompt"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the user's name for the run (None: named from its topic)",
+      "title": "Name"
+    },
+    "spend_usd": {
+      "default": 0.0,
+      "description": "what its console turns cost: the sum of session_costs",
+      "minimum": 0,
+      "title": "Spend Usd",
+      "type": "number"
+    },
+    "session_costs": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "each Claude Code session's latest total_cost_usd (cumulative for a resumed session, F27)",
+      "title": "Session Costs",
+      "type": "object"
+    },
+    "session_usage": {
+      "additionalProperties": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "description": "each Claude Code session's latest running totals: {models: modelUsage, api_ms: duration_api_ms}, so a turn's own tokens and API time are the difference (what the console log shows)",
+      "title": "Session Usage",
+      "type": "object"
+    },
+    "attempts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "description": "a loop's failed tries in a row (build:sNN:<key>, sync:sNN, review:script|plan); at MAX_ATTEMPTS the driver hands the loop to the user",
+      "title": "Attempts",
+      "type": "object"
+    }
+  },
+  "title": "RunState",
+  "type": "object"
+}

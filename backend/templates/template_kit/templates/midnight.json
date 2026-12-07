@@ -1,0 +1,28 @@
+{
+  "name": "midnight",
+  "description": "Deep midnight blue under a soft centre glow, cool highlights, Palatino maths.",
+  "elements": {
+    "theme_mode": "dark",
+    "frame": "fhd_1080p30",
+    "background_type": "glow",
+    "background_color": "navy",
+    "grid_type": "polar",
+    "grid_color": "secondary",
+    "grid_opacity": "faint",
+    "primary_palette": "classic",
+    "secondary_palette": "steel",
+    "accent_color": "violet",
+    "text_font": "source_sans",
+    "math_font": "palatino",
+    "typography": "comfortable",
+    "border_style": "none",
+    "border_color": "outline",
+    "voice": "us_male_steady",
+    "speaking_speed": "natural",
+    "narration_tone": "friendly_teacher",
+    "subtitles": "on",
+    "subtitle_style": "clean_bar",
+    "caption_position": "bottom_center",
+    "word_highlighting": "current_color"
+  }
+}

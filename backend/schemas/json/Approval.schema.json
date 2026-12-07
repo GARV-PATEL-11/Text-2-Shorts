@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "description": "A checkpoint approval, bound to the fingerprint of exactly what was approved.",
+  "properties": {
+    "at": {
+      "title": "At",
+      "type": "string"
+    },
+    "fingerprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fingerprint"
+    },
+    "upstream": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "description": "the earlier stages' fingerprints this approval was made on (M1)",
+      "title": "Upstream",
+      "type": "object"
+    }
+  },
+  "required": [
+    "at"
+  ],
+  "title": "Approval",
+  "type": "object"
+}

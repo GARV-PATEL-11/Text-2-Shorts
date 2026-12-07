@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "SceneTaskClip": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "its video section; the code's _clip_N method",
+          "pattern": "^clip_\\d{2}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "seconds": {
+          "description": "lead-in + narration + end hold, from the voice",
+          "exclusiveMinimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "beats": {
+          "default": 0,
+          "description": "planned beats: the code marks each with self.beat(n) where it shows",
+          "minimum": 0,
+          "title": "Beats",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "seconds"
+      ],
+      "title": "SceneTaskClip",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "TASK.json in a scene-builder folder (scenes/sNN/work/): what ./check needs to judge the scene's code.",
+  "properties": {
+    "scene_id": {
+      "examples": [
+        "s03"
+      ],
+      "pattern": "^s\\d{2}$",
+      "title": "Scene Id",
+      "type": "string"
+    },
+    "scene_class_name": {
+      "title": "Scene Class Name",
+      "type": "string"
+    },
+    "clips": {
+      "items": {
+        "$ref": "#/$defs/SceneTaskClip"
+      },
+      "minItems": 1,
+      "title": "Clips",
+      "type": "array"
+    },
+    "api_index": {
+      "title": "Api Index",
+      "type": "string"
+    },
+    "look": {
+      "additionalProperties": true,
+      "description": "the template's drawing (video_settings.drawing): backdrop, border, \u2026",
+      "title": "Look",
+      "type": "object"
+    },
+    "built_from": {
+      "default": "",
+      "description": "the scene's clip key when the task was made: what `accept` records",
+      "title": "Built From",
+      "type": "string"
+    },
+    "requests": {
+      "description": "the change requests the task gave the builder",
+      "items": {
+        "type": "string"
+      },
+      "title": "Requests",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scene_id",
+    "scene_class_name",
+    "clips",
+    "api_index"
+  ],
+  "title": "SceneTask",
+  "type": "object"
+}

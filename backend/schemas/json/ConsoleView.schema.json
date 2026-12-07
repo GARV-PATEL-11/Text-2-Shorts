@@ -1,0 +1,205 @@
+{
+  "$defs": {
+    "ConsoleEntry": {
+      "additionalProperties": false,
+      "description": "One line of the console (console.jsonl): what the user said, what Claude said or did, or what happened.\nAppend-only: a tool's `result` and a prompt's `answer` carry the `id` of the entry they complete. `partial`\n(streamed text) and `thinking` are sent while a turn runs and never stored.",
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "you",
+            "claude",
+            "question",
+            "status",
+            "tool",
+            "result",
+            "permission",
+            "answer",
+            "partial",
+            "thinking",
+            "system",
+            "error"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "text": {
+          "description": "Markdown",
+          "title": "Text",
+          "type": "string"
+        },
+        "options": {
+          "description": "a question's choices, answered with one click",
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "tool_use id (tool, result) or prompt id (permission, answer)",
+          "title": "Id"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the tool's name (tool, result, permission)",
+          "title": "Tool"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the tool's input, long strings cut (tool, permission)",
+          "title": "Input"
+        },
+        "is_error": {
+          "default": false,
+          "title": "Is Error",
+          "type": "boolean"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "result: time from the call to its result",
+          "title": "Duration Ms"
+        },
+        "stats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the end of a turn (system or error)"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "permission: the allowance 'Allow for This Session' would add",
+          "title": "Rule"
+        }
+      },
+      "required": [
+        "at",
+        "role",
+        "text"
+      ],
+      "title": "ConsoleEntry",
+      "type": "object"
+    },
+    "TurnStats": {
+      "additionalProperties": false,
+      "description": "What one console turn used, as Claude Code's result event reports it.",
+      "properties": {
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
+        "cost_usd": {
+          "default": 0.0,
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "duration_ms": {
+          "default": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "context_tokens": {
+          "default": 0,
+          "description": "input + cache tokens of the turn's last request: the context in use",
+          "title": "Context Tokens",
+          "type": "integer"
+        },
+        "context_window": {
+          "default": 0,
+          "title": "Context Window",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "tools": {
+          "default": 0,
+          "title": "Tools",
+          "type": "integer"
+        }
+      },
+      "title": "TurnStats",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "busy": {
+      "title": "Busy",
+      "type": "boolean"
+    },
+    "kickoff": {
+      "default": "",
+      "description": "the message that starts (or resumes) production",
+      "title": "Kickoff",
+      "type": "string"
+    },
+    "entries": {
+      "description": "what the page shows (console.PageView)",
+      "items": {
+        "$ref": "#/$defs/ConsoleEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+    }
+  },
+  "required": [
+    "busy"
+  ],
+  "title": "ConsoleView",
+  "type": "object"
+}

@@ -1,0 +1,82 @@
+{
+  "additionalProperties": false,
+  "description": "One row of the run list.",
+  "properties": {
+    "id": {
+      "description": "the run folder name, e.g. 20261124-101500-keplers-laws",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "default": "",
+      "description": "the user's name for it, or '<topic> \u2014 <date>' when they gave none",
+      "title": "Name",
+      "type": "string"
+    },
+    "topic": {
+      "title": "Topic",
+      "type": "string"
+    },
+    "created": {
+      "description": "YYYY-MM-DD HH:MM, from the folder name",
+      "title": "Created",
+      "type": "string"
+    },
+    "updated": {
+      "default": "",
+      "description": "YYYY-MM-DD HH:MM: the last time any of its files changed",
+      "title": "Updated",
+      "type": "string"
+    },
+    "template": {
+      "default": "",
+      "description": "the starter template its look started from",
+      "title": "Template",
+      "type": "string"
+    },
+    "status": {
+      "default": "in_progress",
+      "enum": [
+        "configuring",
+        "in_progress",
+        "awaiting_approval",
+        "failed",
+        "completed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "stage": {
+      "description": "the stage the next batch belongs to, or why the run cannot be read",
+      "title": "Stage",
+      "type": "string"
+    },
+    "stages_approved": {
+      "default": 0,
+      "description": "of the 7 the website shows: the 6 checkpoints, and all scenes as one",
+      "maximum": 7,
+      "minimum": 0,
+      "title": "Stages Approved",
+      "type": "integer"
+    },
+    "has_final": {
+      "title": "Has Final",
+      "type": "boolean"
+    },
+    "readable": {
+      "default": true,
+      "description": "False when an older version of the workflow made it",
+      "title": "Readable",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "topic",
+    "created",
+    "stage",
+    "has_final"
+  ],
+  "title": "RunSummary",
+  "type": "object"
+}

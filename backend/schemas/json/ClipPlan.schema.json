@@ -1,0 +1,258 @@
+{
+  "$defs": {
+    "ClipLayout": {
+      "additionalProperties": false,
+      "description": "The clip's layout (references/layout-standards.md): its pattern and the zone of each object it shows. The plan\nvalidator checks the names against backend/templates/video_settings.py (PATTERNS, the zones).",
+      "properties": {
+        "pattern": {
+          "description": "TITLE_CARD, BRIDGE, FOCUS, EXPLAIN, COMPARE, FLOW, GRAPH, DERIVATION, SUMMARY",
+          "title": "Pattern",
+          "type": "string"
+        },
+        "zones": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "object name \u2192 zone (TITLE, MAIN, SIDE, \u2026)",
+          "title": "Zones",
+          "type": "object"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "title": "ClipLayout",
+      "type": "object"
+    },
+    "ContinuityState": {
+      "additionalProperties": false,
+      "description": "What is on screen at a boundary. Used as exit contract of clip N and entry contract of clip N+1.",
+      "properties": {
+        "persistent_objects": {
+          "description": "registry names that must be visible",
+          "items": {
+            "type": "string"
+          },
+          "title": "Persistent Objects",
+          "type": "array"
+        },
+        "object_positions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "name \u2192 zone (references/layout-standards.md), e.g. 'eq_main': 'SIDE'",
+          "title": "Object Positions",
+          "type": "object"
+        },
+        "descriptions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "name \u2192 what the object is (type, text or LaTeX, colour, size), so a clip built on its own can re-create the objects it takes over",
+          "title": "Descriptions",
+          "type": "object"
+        },
+        "camera": {
+          "default": "default_frame",
+          "title": "Camera",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "title": "ContinuityState",
+      "type": "object"
+    },
+    "SceneTransition": {
+      "additionalProperties": false,
+      "description": "How one picture gives way to the next: between scenes (the template's) or between clips (the plan's).",
+      "properties": {
+        "style": {
+          "default": "cut",
+          "enum": [
+            "cut",
+            "fade",
+            "crossfade"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "seconds": {
+          "default": 0.5,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        }
+      },
+      "title": "SceneTransition",
+      "type": "object"
+    },
+    "SoundEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "the user's own audio file, relative to the run folder",
+          "minLength": 1,
+          "title": "File",
+          "type": "string"
+        },
+        "at": {
+          "description": "seconds from the clip's start",
+          "minimum": 0,
+          "title": "At",
+          "type": "number"
+        },
+        "volume_db": {
+          "default": -6,
+          "maximum": 6,
+          "minimum": -40,
+          "title": "Volume Db",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "at"
+      ],
+      "title": "SoundEffect",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "clip_id": {
+      "examples": [
+        "s03c02"
+      ],
+      "pattern": "^s\\d{2}c\\d{2}$",
+      "title": "Clip Id",
+      "type": "string"
+    },
+    "index": {
+      "minimum": 1,
+      "title": "Index",
+      "type": "integer"
+    },
+    "objective": {
+      "description": "one teaching purpose; if you need 'and', split the clip",
+      "title": "Objective",
+      "type": "string"
+    },
+    "narration": {
+      "description": "exact spoken text for this clip (TTS input)",
+      "title": "Narration",
+      "type": "string"
+    },
+    "ssml": {
+      "default": "",
+      "description": "the clip's audio plan: <speak> SSML over exactly the narration's words \u2014 <break> for waits, <prosody rate> for pace, <emphasis>, <s>/<p>, <sub>, <say-as>",
+      "title": "Ssml",
+      "type": "string"
+    },
+    "on_screen_math": {
+      "description": "LaTeX strings that must appear",
+      "items": {
+        "type": "string"
+      },
+      "title": "On Screen Math",
+      "type": "array"
+    },
+    "visual_intent": {
+      "default": "",
+      "description": "what the viewer sees, 2\u20136 sentences, no code",
+      "title": "Visual Intent",
+      "type": "string"
+    },
+    "beats": {
+      "description": "ordered visual events synced to narration phrases",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Beats",
+      "type": "array"
+    },
+    "entry": {
+      "$ref": "#/$defs/ContinuityState"
+    },
+    "exit": {
+      "$ref": "#/$defs/ContinuityState"
+    },
+    "est_seconds": {
+      "exclusiveMinimum": 0,
+      "maximum": 45,
+      "title": "Est Seconds",
+      "type": "number"
+    },
+    "depends_on": {
+      "items": {
+        "examples": [
+          "s03c02"
+        ],
+        "pattern": "^s\\d{2}c\\d{2}$",
+        "type": "string"
+      },
+      "title": "Depends On",
+      "type": "array"
+    },
+    "sound_effects": {
+      "description": "mixed in at assembly",
+      "items": {
+        "$ref": "#/$defs/SoundEffect"
+      },
+      "title": "Sound Effects",
+      "type": "array"
+    },
+    "transition_out": {
+      "$ref": "#/$defs/SceneTransition",
+      "description": "into the next clip, applied at assembly; the last clip's is a cut (the scene boundary is the template's)"
+    },
+    "layout": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClipLayout"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "its pattern and each object's zone (required by the validator)"
+    },
+    "manim_topics": {
+      "description": "extra Manim reference files to load; usually empty, since the three reference files (manim-construction-patterns, manim-vocabulary, manim-common-mistakes) are in every clip task",
+      "items": {
+        "type": "string"
+      },
+      "title": "Manim Topics",
+      "type": "array"
+    }
+  },
+  "required": [
+    "clip_id",
+    "index",
+    "objective",
+    "narration",
+    "entry",
+    "exit",
+    "est_seconds"
+  ],
+  "title": "ClipPlan",
+  "type": "object"
+}
